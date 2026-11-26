@@ -67,6 +67,7 @@ class PetSecApp(App):
         ("l", "history", "Historial"),
         ("x", "clear_alerts", "Limpiar alertas"),
         ("a", "approve", "Aprobar equipos"),
+        ("e", "report", "Reporte diario"),
     ]
 
     def __init__(
@@ -282,6 +283,24 @@ class PetSecApp(App):
         self.log_event(f"Listo: {name} va a vigilar la red cada {interval:.0f}s.")
         audit.record({"kind": "onboarding", "name": name, "interval": interval}, demo=self.demo)
 
+    def action_report(self) -> None:
+        """Pide al cerebro un reporte ejecutivo de la red."""
+        chat = self.query_one(ChatPanel)
+        chat.show_user("Dame el reporte diario de la red.")
+        self.run_worker(self._daily_report(), exclusive=False)
+
+    async def _daily_report(self) -> None:
+        chat = self.query_one(ChatPanel)
+        if not self.brain.available:
+            chat.show_system("El cerebro IA no está disponible.")
+            return
+        try:
+            report = await self.brain.daily_report(context=self._context_snapshot())
+        except Exception as exc:  # noqa: BLE001
+            chat.show_system(f"No pude generar el reporte: {type(exc).__name__}")
+            return
+        chat.show_bot(report or "No pude generar el reporte.")
+
     def action_approve(self) -> None:
         """Muestra los equipos nuevos pendientes de aprobación."""
         pending = self.state.unapproved_devices()
@@ -426,9 +445,25 @@ class PetSecApp(App):
         if not self.brain.available:
             chat.show_system("El cerebro IA no está disponible (sin API key).")
             return
-        answer = await self.brain.chat(question, context=self._context_snapshot())
-        if answer:
-            chat.show_bot(answer)
+        context = self._context_snapshot()
+        answer = ""
+        streamed = False
+        try:
+            async for piece in self.brain.stream_chat(question, context=context):
+                if not streamed:
+                    chat.start_stream()
+                    streamed = True
+                chat.write_chunk(piece)
+                answer += piece
+        except Exception as exc:  # noqa: BLE001 - el chat nunca debe romper la app
+            self.log_event(f"El chat falló: {type(exc).__name__}", "medium")
+        if streamed:
+            chat.end_stream()
             self.state.xp += xp_mod.XP_REWARDS["chat"]
-        else:
+        elif not answer:
+            answer = await self.brain.chat(question, context=context)
+            if answer:
+                chat.show_bot(answer)
+                self.state.xp += xp_mod.XP_REWARDS["chat"]
+        if not answer:
             chat.show_system("No pude responder ahora; el proxy puede estar caído.")

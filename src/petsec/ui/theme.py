@@ -84,6 +84,12 @@ Horizontal {
     height: 1fr !important;
 }
 
+#chat-answer {
+    height: auto !important;
+    max-height: 6 !important;
+    padding: 0 1;
+}
+
 #status-panel Static {
     height: auto;
 }

@@ -111,3 +111,58 @@ def test_budget_to_dict_shape() -> None:
         "completion_tokens": 2,
         "reasoning_tokens": 3,
     }
+
+
+def test_strip_thinking_removes_reasoning() -> None:
+    from petsec.pet.brain import strip_thinking
+
+    assert strip_thinking("<think>razonamiento</think>respuesta") == "respuesta"
+    assert strip_thinking("<think>sin cerrar") == ""
+    assert strip_thinking("respuesta normal") == "respuesta normal"
+
+
+async def test_stream_chat_yields_clean_pieces() -> None:
+    class FakeStream:
+        def __init__(self) -> None:
+            self.chunks = [
+                type(
+                    "C",
+                    (),
+                    {
+                        "choices": [
+                            type(
+                                "Ch",
+                                (),
+                                {"delta": type("D", (), {"content": "<think>x</think>hola"})()},
+                            )()
+                        ],
+                        "usage": None,
+                    },
+                )(),
+                type(
+                    "C",
+                    (),
+                    {
+                        "choices": [
+                            type("Ch", (), {"delta": type("D", (), {"content": " mundo"})()})()
+                        ],
+                        "usage": None,
+                    },
+                )(),
+            ]
+
+        def __aiter__(self):
+            async def gen():
+                for chunk in self.chunks:
+                    yield chunk
+
+            return gen()
+
+    class StreamCompletions:
+        async def create(self, **kwargs):
+            return FakeStream()
+
+    client = type("C", (), {"chat": type("Ch", (), {"completions": StreamCompletions()})()})()
+    brain = Brain(client=client)
+    pieces = [piece async for piece in brain.stream_chat("hola")]
+    assert pieces == [" mundo"]

@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,17 @@ DEFAULT_BASE_URL = "https://llm.retoia.app/v1"
 DEFAULT_MODEL = "retoia-auto"
 MIN_TOKENS = 800
 MAX_TOKENS = 4000
+
+THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+OPEN_THINK_RE = re.compile(r"<think>.*", re.DOTALL | re.IGNORECASE)
+
+
+def strip_thinking(text: str) -> str:
+    """Saca el razonamiento del modelo que algunos streams incluyen en el contenido."""
+    cleaned = THINK_RE.sub("", text)
+    cleaned = OPEN_THINK_RE.sub("", cleaned)
+    return cleaned
+
 
 SYSTEM_PROMPT = (
     "Sos el cerebro de PetSec, un tamagotchi que vigila la red local del usuario. "
@@ -223,6 +236,51 @@ class Brain:
             {"role": "user", "content": question},
         ]
         return await self._complete(messages, max_tokens=MIN_TOKENS)
+
+    async def stream_chat(self, question: str, context: str = "") -> AsyncIterator[str]:
+        """Chat en streaming: va yielding texto a medida que el modelo responde."""
+        if self._client is None or not self.enabled:
+            return
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": self._context_message(context)},
+            {"role": "user", "content": question},
+        ]
+        try:
+            stream = await self._client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                max_tokens=MIN_TOKENS,
+                stream=True,
+                stream_options={"include_usage": True},
+            )
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = type(exc).__name__
+            return
+        try:
+            chunks = stream.__aiter__()
+        except AttributeError:
+            return
+        try:
+            async for chunk in chunks:
+                usage = getattr(chunk, "usage", None)
+                if usage is not None:
+                    self.budget.add(usage)
+                choices = getattr(chunk, "choices", None) or []
+                if not choices:
+                    continue
+                delta = getattr(choices[0], "delta", None)
+                piece = (getattr(delta, "content", None) or "") if delta else ""
+                if not piece:
+                    continue
+                clean = strip_thinking(piece)
+                if clean and clean != piece:
+                    # El razonamiento vino en este fragmento: se descarta.
+                    continue
+                if clean:
+                    yield clean
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = type(exc).__name__
 
     async def daily_report(self, context: str = "") -> str:
         """Reporte ejecutivo de la red."""
