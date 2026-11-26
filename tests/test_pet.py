@@ -100,3 +100,16 @@ def test_achievements_unlock_with_stats() -> None:
 def test_every_achievement_has_unique_id() -> None:
     ids = [a.id for a in ACHIEVEMENTS]
     assert len(ids) == len(set(ids))
+
+
+def test_snapshot_context_is_compact_and_includes_services() -> None:
+    from petsec.pet.context import snapshot_context
+
+    pet = PetState()
+    pet.devices = [{"ip": "192.168.1.1", "mac": "aa:bb:cc:dd:ee:ff"} for _ in range(20)]
+    pet.services = [{"host": "192.168.1.1", "port": 445, "service": "smb", "risk": "SMB expuesto"}]
+    context = snapshot_context(pet)
+    assert len(context) <= 2000
+    assert "192.168.1.1" in context
+    assert "smb" in context
+    assert "SMB expuesto" in context

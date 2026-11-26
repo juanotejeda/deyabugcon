@@ -14,6 +14,7 @@ from petsec.net import watch as watch_mod
 from petsec.net.ports import parse_ports
 from petsec.pet import xp as xp_mod
 from petsec.pet.brain import Brain, Budget
+from petsec.pet.context import snapshot_context
 from petsec.pet.moods import NetSummary, derive_mood
 from petsec.pet.state import PetState
 from petsec.store import audit
@@ -122,10 +123,7 @@ def cmd_talk(args: argparse.Namespace) -> int:
     if not brain.available:
         print("El cerebro IA no está disponible (falta API key).", file=sys.stderr)
         return 1
-    context = "equipos: " + ", ".join(d.get("ip", "") for d in state.devices[:12])
-    context += "\nservicios: " + ", ".join(
-        f"{s.get('host')}:{s.get('port')}/{s.get('service')}" for s in state.services[:12]
-    )
+    context = snapshot_context(state)
     answer = asyncio.run(brain.chat(" ".join(args.question), context=context))
     print(answer or "El cerebro no pudo responder ahora.")
     state.spend = brain.budget.to_dict()
@@ -160,10 +158,7 @@ def cmd_report(args: argparse.Namespace) -> int:
     if not brain.available:
         print("El cerebro IA no está disponible (falta API key).", file=sys.stderr)
         return 1
-    context = "equipos: " + ", ".join(d.get("ip", "") for d in state.devices[:20])
-    context += "\nalertas: " + ", ".join(
-        f"{a.get('kind')} {a.get('host')}" for a in state.alerts[-10:] if a.get("active")
-    )
+    context = snapshot_context(state)
     report = asyncio.run(brain.daily_report(context=context))
     print(report or "No pude generar el reporte.")
     state.spend = brain.budget.to_dict()
