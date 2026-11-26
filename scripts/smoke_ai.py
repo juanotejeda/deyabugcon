@@ -2,6 +2,7 @@
 
 Uso: uv run python scripts/smoke_ai.py "pregunta"
 """
+
 from __future__ import annotations
 
 import json

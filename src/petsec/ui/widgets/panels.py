@@ -1,0 +1,90 @@
+"""Panel de log de eventos y panel de estado de la red."""
+
+from __future__ import annotations
+
+from rich.console import Group
+from rich.table import Table
+from rich.text import Text
+from textual.containers import Vertical
+from textual.widgets import RichLog, Static
+
+from petsec.pet.state import PetState
+from petsec.ui.theme import DANGER, DIM, OK, WARN, severity_style
+
+
+class LogPanel(Vertical):
+    """Log de eventos en vivo."""
+
+    def __init__(self) -> None:
+        super().__init__(id="log-panel")
+        self._log: RichLog | None = None
+
+    def compose(self):
+        yield Static("Registro de eventos", classes="panel-title")
+        self._log = RichLog(highlight=False, markup=True, wrap=True)
+        yield self._log
+
+    def log(self, message: str, severity: str = "info") -> None:
+        if self._log is None:
+            return
+        color = severity_style(severity)
+        self._log.write(Text(f"{message}", style=color))
+
+
+class StatusPanel(Vertical):
+    """Resumen de red, alertas activas y presupuesto de tokens."""
+
+    def __init__(self, state: PetState) -> None:
+        super().__init__(id="status-panel")
+        self.state = state
+
+    def compose(self):
+        yield Static("Estado de la red")
+        yield Static("", id="status-body")
+
+    def refresh_state(self, state: PetState, ai_status: str = "") -> None:
+        self.state = state
+        body = self.query_one("#status-body", Static)
+        table = Table(box=None, expand=True)
+        table.add_column("Host")
+        table.add_column("Pto", justify="right")
+        table.add_column("Servicio")
+        table.add_column("Estado")
+
+        for service in state.services[:8]:
+            color = OK if service.get("state") == "open" else DIM
+            table.add_row(
+                service.get("host", "?"),
+                str(service.get("port", "?")),
+                service.get("service", "?"),
+                Text(service.get("state", "?"), style=color),
+            )
+        if not state.services:
+            table.add_row("(sin servicios)", "", "", "")
+
+        active_alerts = [a for a in state.alerts if a.get("active")]
+        spend = state.spend
+        lines = [
+            table,
+            Text(
+                f"equipos: {len(state.devices)} · alertas activas: {len(active_alerts)}",
+                style=DIM,
+            ),
+            Text(
+                f"tokens: {spend.get('prompt_tokens', 0)} prompt · "
+                f"{spend.get('completion_tokens', 0)} completion · "
+                f"{spend.get('reasoning_tokens', 0)} reasoning",
+                style=DIM,
+            ),
+        ]
+        if ai_status:
+            lines.append(Text(ai_status, style=DIM))
+        for alert in active_alerts[:3]:
+            style = DANGER if alert.get("severity") == "critical" else WARN
+            lines.append(
+                Text(
+                    f"! {alert.get('kind')} {alert.get('host', '')}:{alert.get('port', '')}",
+                    style=style,
+                )
+            )
+        body.update(Group(*lines))

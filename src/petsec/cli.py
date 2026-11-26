@@ -1,0 +1,189 @@
+"""CLI de PetSec: `petsec [comando]`."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+from petsec import __version__
+from petsec.net import watch as watch_mod
+from petsec.net.ports import parse_ports
+from petsec.pet.brain import Brain, Budget
+from petsec.pet.moods import NetSummary, derive_mood
+from petsec.pet.state import PetState
+from petsec.store import audit
+from petsec.store.jsonstore import default_state_path
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="petsec",
+        description="PetSec — tamagotchi de seguridad de red con IA, en tu terminal.",
+    )
+    parser.add_argument("--version", action="version", version=f"petsec {__version__}")
+    parser.add_argument("--demo", action="store_true", help="usar la red ficticia del modo demo")
+    parser.add_argument("--state", type=Path, default=None, help="ruta del archivo de estado")
+    sub = parser.add_subparsers(dest="command")
+
+    sub.add_parser("scan", help="escaneo puntual de la red")
+    sub.add_parser("status", help="estado de la mascota")
+    talk = sub.add_parser("talk", help="preguntarle al cerebro IA")
+    talk.add_argument("question", nargs="+", help="pregunta en lenguaje natural")
+    sub.add_parser("config", help="mostrar la configuración actual")
+    sub.add_parser("demo", help="modo demo con red ficticia")
+    sub.add_parser("history", help="últimos eventos registrados")
+    sub.add_parser("report", help="reporte ejecutivo generado por la IA")
+    return parser
+
+
+def _load_state(path: Path | None) -> PetState:
+    return PetState.load(path or default_state_path())
+
+
+def cmd_scan(args: argparse.Namespace) -> int:
+    state = _load_state(args.state)
+    demo = args.demo or args.command == "demo"
+
+    async def run() -> None:
+        result = await watch_mod.run_cycle(
+            known_devices=state.devices,
+            known_services=state.services,
+            demo=demo,
+        )
+        print(f"Equipos descubiertos: {len(result.devices)}")
+        for device in result.devices:
+            print(f"  {device.ip:<16} {device.mac or '-':<18} {device.hostname or '-'}")
+        print(f"\nServicios abiertos: {len(result.services)}")
+        for service in result.services:
+            risk = f"  ⚠ {service['risk']}" if service.get("risk") else ""
+            print(f"  {service['host']}:{service['port']:<6} {service['service']}{risk}")
+        if result.events:
+            print("\nEventos:")
+            for event in result.events:
+                print(f"  [{event.get('severity', 'info')}] {event.get('kind')}: {event}")
+        state.devices = [
+            {
+                "ip": d.ip,
+                "mac": d.mac,
+                "hostname": d.hostname,
+                "first_seen": d.first_seen,
+                "last_seen": d.last_seen,
+            }
+            for d in result.devices
+        ]
+        state.services = result.services
+        for event in result.events:
+            audit.record({"kind": event.get("kind"), **event})
+        summary = NetSummary(
+            devices=len(result.devices),
+            open_services=len(result.services),
+            critical_alerts=sum(1 for e in result.events if e.get("severity") == "critical"),
+            warnings=sum(1 for e in result.events if e.get("severity") == "medium"),
+            cert_expiring=sum(1 for e in result.events if e.get("kind") == "cert_expiring"),
+            down_services=sum(1 for e in result.events if e.get("kind") == "service_down"),
+        )
+        state.mood = derive_mood(state, summary)
+        state.save(args.state or default_state_path())
+
+    asyncio.run(run())
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    state = _load_state(args.state)
+    print(f"{state.name} · nivel {state.level} · {state.xp} XP · forma {state.form}")
+    print(f"ánimo: {state.mood} · hambre {state.hunger:.0f} · energía {state.energy:.0f}")
+    print(f"equipos: {len(state.devices)} · servicios: {len(state.services)}")
+    spend = state.spend
+    prompt = spend.get("prompt_tokens", 0)
+    completion = spend.get("completion_tokens", 0)
+    reasoning = spend.get("reasoning_tokens", 0)
+    print(f"tokens: {prompt} prompt · {completion} completion · {reasoning} reasoning")
+    return 0
+
+
+def cmd_talk(args: argparse.Namespace) -> int:
+    state = _load_state(args.state)
+    brain = Brain(budget=Budget(state.spend))
+    if not brain.available:
+        print("El cerebro IA no está disponible (falta API key).", file=sys.stderr)
+        return 1
+    context = "equipos: " + ", ".join(d.get("ip", "") for d in state.devices[:12])
+    context += "\nservicios: " + ", ".join(
+        f"{s.get('host')}:{s.get('port')}/{s.get('service')}" for s in state.services[:12]
+    )
+    answer = asyncio.run(brain.chat(" ".join(args.question), context=context))
+    print(answer or "El cerebro no pudo responder ahora.")
+    state.spend = brain.budget.to_dict()
+    state.save(args.state or default_state_path())
+    return 0 if answer else 1
+
+
+def cmd_config(args: argparse.Namespace) -> int:
+    state = _load_state(args.state)
+    config = {
+        "interval": state.config.get("interval", 60),
+        "ports": state.config.get("ports", parse_ports(None)),
+        "state_file": str(args.state or default_state_path()),
+        "ai_base_url": "https://llm.retoia.app/v1",
+        "ai_model": "retoia-auto",
+    }
+    print(json.dumps(config, indent=2, ensure_ascii=False))
+    return 0
+
+
+def cmd_history(args: argparse.Namespace) -> int:
+    for event in audit.recent(20):
+        detail = json.dumps(event, ensure_ascii=False)
+        print(f"{event.get('at', 0):.0f} [{event.get('kind')}] {detail}")
+    return 0
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    state = _load_state(args.state)
+    brain = Brain(budget=Budget(state.spend))
+    if not brain.available:
+        print("El cerebro IA no está disponible (falta API key).", file=sys.stderr)
+        return 1
+    context = "equipos: " + ", ".join(d.get("ip", "") for d in state.devices[:20])
+    context += "\nalertas: " + ", ".join(
+        f"{a.get('kind')} {a.get('host')}" for a in state.alerts[-10:] if a.get("active")
+    )
+    report = asyncio.run(brain.daily_report(context=context))
+    print(report or "No pude generar el reporte.")
+    state.spend = brain.budget.to_dict()
+    state.save(args.state or default_state_path())
+    return 0 if report else 1
+
+
+def cmd_tui(args: argparse.Namespace) -> int:
+    from petsec.ui.app import PetSecApp
+
+    state = _load_state(args.state)
+    demo = args.demo or args.command == "demo"
+    PetSecApp(state=state, demo=demo).run()
+    return 0
+
+
+def run(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    command = args.command or "tui"
+    handlers = {
+        "scan": cmd_scan,
+        "status": cmd_status,
+        "talk": cmd_talk,
+        "config": cmd_config,
+        "history": cmd_history,
+        "report": cmd_report,
+        "demo": cmd_tui,
+        "tui": cmd_tui,
+    }
+    handler = handlers.get(command)
+    if handler is None:
+        parser.print_help()
+        return 2
+    return handler(args)

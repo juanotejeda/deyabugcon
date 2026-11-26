@@ -1,0 +1,262 @@
+"""App Textual de PetSec: dashboard, ciclo autónomo y chat."""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import time
+
+from textual.app import App, ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.widgets import Footer, Header, Static
+
+from petsec.net import watch as watch_mod
+from petsec.pet import xp as xp_mod
+from petsec.pet.brain import Brain, Budget
+from petsec.pet.moods import NetSummary, derive_mood, mood_text
+from petsec.pet.state import PetState
+from petsec.store import audit
+from petsec.ui.theme import APP_CSS, DIM
+from petsec.ui.widgets.chat import ChatPanel
+from petsec.ui.widgets.panels import LogPanel, StatusPanel
+from petsec.ui.widgets.pet import PetPanel
+
+DEFAULT_INTERVAL = 60.0
+
+
+class PetSecApp(App):
+    """Dashboard de PetSec."""
+
+    CSS = APP_CSS
+    TITLE = "PetSec"
+    SUB_TITLE = "tamagotchi de seguridad de red"
+
+    BINDINGS = [
+        ("q", "quit", "Salir"),
+        ("s", "scan", "Escanear"),
+        ("c", "focus_chat", "Chat"),
+        ("r", "cycle", "Ciclo ya"),
+        ("p", "pause", "Pausar/Reanudar"),
+        ("d", "refresh", "Refrescar"),
+    ]
+
+    def __init__(
+        self, state: PetState | None = None, brain: Brain | None = None, demo: bool = False
+    ) -> None:
+        super().__init__()
+        self.state = state or PetState()
+        self.brain = brain if brain is not None else Brain(budget=Budget(self.state.spend))
+        self.demo = demo or os.environ.get("PETSEC_DEMO") == "1"
+        self.paused = False
+        self._cycle_lock = False
+
+    # -- layout ----------------------------------------------------------
+    def compose(self) -> ComposeResult:
+        yield Header()
+        with Horizontal():
+            yield PetPanel(self.state)
+            with Vertical(id="side-panel"):
+                yield LogPanel()
+                yield StatusPanel(self.state)
+        yield ChatPanel()
+        yield Static("", id="status-bar")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self._interval = float(self.state.config.get("interval", DEFAULT_INTERVAL))
+        self._timer = self.set_interval(self._interval, self._auto_cycle)
+        self._refresh_ui()
+        self.log_event(f"PetSec despertando. Intervalo de ciclo: {self._interval:.0f}s")
+        if self.brain.available:
+            self.log_event(f"Cerebro conectado: {self.brain.model}")
+        else:
+            self.log_event("Cerebro IA no disponible: sigo vigilando en modo silencioso.")
+        self.run_worker(self._initial_cycle(), exclusive=False)
+
+    # -- ciclo -----------------------------------------------------------
+    async def _initial_cycle(self) -> None:
+        await self._cycle()
+
+    async def _auto_cycle(self) -> None:
+        if not self.paused:
+            await self._cycle()
+
+    async def _cycle(self) -> None:
+        if self._cycle_lock:
+            return
+        self._cycle_lock = True
+        try:
+            result = await watch_mod.run_cycle(
+                known_devices=self.state.devices,
+                known_services=self.state.services,
+                demo=self.demo,
+            )
+            await self._apply(result)
+        except Exception as exc:  # noqa: BLE001 - el monitoreo nunca se cae
+            self.log_event(f"Error en el ciclo: {type(exc).__name__}: {exc}", "critical")
+        finally:
+            self._cycle_lock = False
+
+    async def _apply(self, result: watch_mod.CycleResult) -> None:
+        now = time.time()
+        known = {d.get("ip") for d in self.state.devices}
+        self.state.devices = [
+            {
+                "ip": d.ip,
+                "mac": d.mac,
+                "hostname": d.hostname,
+                "state": d.state,
+                "first_seen": d.first_seen or now,
+                "last_seen": now,
+            }
+            for d in result.devices
+        ]
+        self.state.services = list(result.services)
+        for event in result.events:
+            record = audit.record({"kind": event.get("kind"), **event})
+            self.state.alerts.append(
+                {
+                    "id": record["id"],
+                    "kind": event.get("kind"),
+                    "host": event.get("host", event.get("ip", "")),
+                    "port": event.get("port"),
+                    "severity": event.get("severity", "info"),
+                    "created_at": record["at"],
+                    "active": event.get("kind") != "service_up",
+                    "explanation": "",
+                }
+            )
+            self.log_event(self._event_text(event), event.get("severity", "info"))
+
+        self._update_mood(result)
+        self._award_xp(result, known)
+        await self._explain(result)
+        self.state.spend = self.brain.budget.to_dict()
+        self.state.save()
+        self._refresh_ui()
+
+    def _event_text(self, event: dict) -> str:
+        kind = event.get("kind")
+        if kind == "new_device":
+            mac = event.get("mac") or "MAC desconocida"
+            return f"Nuevo equipo en la red: {event.get('ip')} ({mac})"
+        if kind == "service_down":
+            return (
+                f"Servicio caído: {event.get('host')}:{event.get('port')} ({event.get('service')})"
+            )
+        if kind == "service_up":
+            return f"Servicio recuperado: {event.get('host')}:{event.get('port')}"
+        if kind == "cert_expiring":
+            return f"Certificado por vencer en {event.get('days_left')} días: {event.get('host')}"
+        return f"Evento {kind}: {event}"
+
+    def _update_mood(self, result: watch_mod.CycleResult) -> None:
+        summary = NetSummary(
+            devices=len(result.devices),
+            open_services=len(result.services),
+            critical_alerts=sum(1 for e in result.events if e.get("severity") == "critical"),
+            warnings=sum(1 for e in result.events if e.get("severity") == "medium"),
+            cert_expiring=sum(1 for e in result.events if e.get("kind") == "cert_expiring"),
+            down_services=sum(1 for e in result.events if e.get("kind") == "service_down"),
+            new_devices=sum(1 for e in result.events if e.get("kind") == "new_device"),
+        )
+        self.state.mood = derive_mood(self.state, summary)
+        self.log_event(
+            mood_text(self.state.mood), "info" if self.state.mood == "happy" else "medium"
+        )
+
+    def _award_xp(self, result: watch_mod.CycleResult, known_ips: set[str]) -> None:
+        gain = xp_mod.XP_REWARDS["cycle"]
+        for event in result.events:
+            gain += xp_mod.XP_REWARDS.get(event.get("kind", ""), 0)
+        old_level = self.state.level
+        self.state.xp += gain
+        self.state.level = xp_mod.level_for_xp(self.state.xp)
+        self.state.form = xp_mod.form_for_level(self.state.level)
+        if self.state.level > old_level:
+            self.log_event(
+                f"¡Nivel {self.state.level}! Tu mascota ahora es {self.state.form}.", "info"
+            )
+            audit.record({"kind": "level_up", "level": self.state.level, "form": self.state.form})
+
+    async def _explain(self, result: watch_mod.CycleResult) -> None:
+        if not result.events or not self.brain.available:
+            return
+        context = self._context_snapshot()
+        text = await self.brain.explain_events(result.events, context=context)
+        if not text:
+            self.log_event("El cerebro no pudo explicar los eventos (sigo vigilando).", "medium")
+            return
+        self.log_event(f"Cerebro: {text}")
+        for alert in self.state.alerts[-len(result.events) :]:
+            alert["explanation"] = text
+        self.state.xp += xp_mod.XP_REWARDS["explanation"]
+
+    def _context_snapshot(self) -> str:
+        devices = ", ".join(
+            f"{d.get('ip')}{'/' + d['mac'] if d.get('mac') else ''}"
+            for d in self.state.devices[:12]
+        )
+        services = ", ".join(
+            f"{s.get('host')}:{s.get('port')}/{s.get('service')}" for s in self.state.services[:12]
+        )
+        alerts = ", ".join(
+            f"{a.get('kind')} {a.get('host')}" for a in self.state.alerts[-8:] if a.get("active")
+        )
+        return (
+            f"equipos: {devices or 'ninguno'}\n"
+            f"servicios: {services or 'ninguno'}\n"
+            f"alertas activas: {alerts or 'ninguna'}"
+        )
+
+    # -- UI --------------------------------------------------------------
+    def _refresh_ui(self) -> None:
+        try:
+            self.query_one(PetPanel).refresh_state(self.state)
+            self.query_one(StatusPanel).refresh_state(self.state, ai_status=self.brain.status)
+            bar = self.query_one("#status-bar", Static)
+            bar.update(
+                f"{self.state.name} · nivel {self.state.level} · {self.state.xp} XP · "
+                f"{self.state.mood} · {self.brain.status} · "
+                f"tokens {self.brain.budget.total} {DIM}"
+            )
+        except Exception:  # noqa: BLE001 - antes del mount
+            pass
+
+    def log_event(self, message: str, severity: str = "info") -> None:
+        with contextlib.suppress(Exception):
+            self.query_one(LogPanel).log(message, severity)
+
+    # -- acciones ---------------------------------------------------------
+    def action_scan(self) -> None:
+        self.run_worker(self._cycle(), exclusive=False)
+
+    def action_cycle(self) -> None:
+        self.run_worker(self._cycle(), exclusive=False)
+
+    def action_pause(self) -> None:
+        self.paused = not self.paused
+        self.log_event("Ciclo pausado." if self.paused else "Ciclo reanudado.")
+
+    def action_refresh(self) -> None:
+        self._refresh_ui()
+
+    def action_focus_chat(self) -> None:
+        self.query_one("#chat-input").focus()
+
+    async def on_input_submitted(self, event) -> None:
+        question = event.value.strip()
+        if not question:
+            return
+        event.input.value = ""
+        chat = self.query_one(ChatPanel)
+        chat.show_user(question)
+        if not self.brain.available:
+            chat.show_system("El cerebro IA no está disponible (sin API key).")
+            return
+        answer = await self.brain.chat(question, context=self._context_snapshot())
+        if answer:
+            chat.show_bot(answer)
+            self.state.xp += xp_mod.XP_REWARDS["chat"]
+        else:
+            chat.show_system("No pude responder ahora; el proxy puede estar caído.")
