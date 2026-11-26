@@ -3,7 +3,7 @@
 
 PY ?= uv run
 
-.PHONY: help install dev test lint fmt run demo scan status talk report history clean
+.PHONY: help install dev test lint fmt run demo scan status talk report history rehearse clean
 
 help:  ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -45,6 +45,12 @@ report:  ## Reporte ejecutivo generado por la IA
 
 history:  ## Últimos eventos registrados
 	uv run petsec history
+
+rehearse:  ## Ensaya la demo de 5 minutos (verifica cada paso)
+	uv run python scripts/demo_rehearsal.py
+
+rehearse-demo:  ## Ensaya la demo de 5 minutos con la red ficticia
+	uv run python scripts/demo_rehearsal.py --demo
 
 clean:  ## Borra caches y el estado local (demo y real)
 	rm -rf .pytest_cache .ruff_cache

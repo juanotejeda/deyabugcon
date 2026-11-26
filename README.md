@@ -113,12 +113,23 @@ Sin IA el panel muestra `IA: sin conexión` y el resto del producto funciona igu
 | 3:30–4:15 | El servicio vuelve: recuperación, XP y nivel up en pantalla |
 | 4:15–5:00 | Logros, evolución y cierre: "un guardián que crece con tu red" |
 
+### Ensayo automático de la demo
+
+```bash
+make rehearse        # ensaya los 5 pasos contra la red real (con IA incluida)
+make rehearse-demo   # lo mismo con la red ficticia
+```
+
+Verifica cada paso del guion, mide cuánto tarda el escaneo y avisa si algún paso
+falla. Correlo antes de subir al escenario.
+
 ### Checklist antes de presentar
 
 - [ ] `uv sync` hecho y `uv run pytest` verde
 - [ ] `uv run petsec scan` responde sobre la red del venue
 - [ ] `uv run petsec talk "hola"` responde (proxy con key cargada)
 - [ ] `uv run petsec demo` levanta la TUI sin tocar la LAN
+- [ ] `make rehearse` termina con "ENSAYO OK"
 - [ ] Terminal con el tema renderizando bien (sprites ASCII puro: no depende de Nerd Font)
 - [ ] Plan B: si la red del venue falla, se presenta con `petsec demo`
 
