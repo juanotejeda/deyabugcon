@@ -51,7 +51,7 @@ class StatusPanel(Vertical):
         table.add_column("Servicio")
         table.add_column("Estado")
 
-        for service in state.services[:6]:
+        for service in state.services[:4]:
             color = OK if service.get("state") == "open" else DIM
             table.add_row(
                 service.get("host", "?"),

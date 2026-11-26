@@ -34,6 +34,10 @@ class FakeBrain:
     async def chat(self, question, context=""):
         return "respuesta de prueba"
 
+    async def stream_chat(self, question, context=""):
+        yield "respuesta "
+        yield "de prueba"
+
 
 async def _scan(app) -> None:
     await app._cycle()
