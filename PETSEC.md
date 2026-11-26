@@ -231,7 +231,7 @@ PetSec solo **observa y explica**.
 | 6 — XP/evolución/logros | ✅ | 4 formas, 8 logros, barra de XP, level up anunciado |
 | 7 — Pulido de TUI | ✅ | Tema propio, onboarding, confirmaciones, atajos, errores amigables |
 | 8 — Modo demo | ✅ | `petsec demo` con semilla ficticia y guion cronometrado; estado separado del real |
-| 9 — Robustez/documentación | 🟡 | Falta: streaming en el chat, reporte diario en la TUI, tendencia |
+| 9 — Robustez/documentación | 🟡 | Hecho: streaming en el chat, reporte diario en la TUI. Falta: tendencia en el histrial |
 | 10 — Congelamiento | ⬜ | Empieza en la hora 34 del reto |
 
 ### Decisiones tomadas durante la implementación
@@ -243,5 +243,10 @@ PetSec solo **observa y explica**.
 - **Los equipos que no responden a ping pero aparecen en `ip neigh` con MAC** se cuentan
   como equipos; los estados `FAILED`/`INCOMPLETE` se descartan.
 - **La IA es siempre opcional**: `Brain(enabled=False)` deja la app en modo silencioso.
+- **Aprobación de equipos**: los equipos nuevos arrancan `approved=False` y la mascota
+  queda `worried` hasta que el usuario los aprueba (tecla `a`); la aprobación se
+  conserva entre ciclos.
+- **El streaming del proxy mete el razonamiento en el contenido**: hay que filtrar los
+  bloques `<think>...</think>` antes de mostrarlos.
 - **El panel de log necesita altura explícita**: con `1fr` dentro de un contenedor
   `auto` quedaba en 0 filas; el layout está verificado con un test de regresión.

@@ -22,7 +22,7 @@ encuentra (ánimo, XP, evolución) y te explica lo que pasa en lenguaje natural.
 | **TLS** | Lee el certificado: emisor, expiración, self-signed y alerta a <14 días. |
 | **DNS** | Resuelve y vigila cambios de resolución. |
 | **Ciclo autónomo** | Compara contra el snapshot previo y dispara alertas de caída, recuperación y equipos nuevos. |
-| **Cerebro IA** | Explica los eventos, responde preguntas en lenguaje natural y arma el reporte. Todo con el presupuesto de tokens a la vista. |
+| **Cerebro IA** | Explica los eventos, responde en lenguaje natural **en streaming** y arma el reporte. Todo con el presupuesto de tokens (prompt/completion/reasoning) a la vista. |
 | **Mascota** | 4 formas (huevo → cría → adulto → guardián), XP, niveles y 8 logros. |
 | **Aprobación** | Los equipos nuevos quedan *sin aprobar* y la mascota se pone `worried` hasta que los aprobás (`a`). |
 
@@ -60,7 +60,8 @@ uv run petsec demo       # modo demo: red ficticia, no toca la LAN
 ## Atajos de la TUI
 
 `q` salir · `s` escanear · `r` ciclo inmediato · `p` pausar/reanudar · `c` chat ·
-`l` historial · `a` aprobar equipos nuevos · `x` descartar alertas · `d` refrescar.
+`l` historial · `a` aprobar equipos nuevos · `x` descartar alertas · `e` reporte diario ·
+`f` alimentar a la mascota · `d` refrescar.
 
 ## Demo de 5 minutos
 

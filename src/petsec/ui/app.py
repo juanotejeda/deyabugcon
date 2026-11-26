@@ -68,6 +68,7 @@ class PetSecApp(App):
         ("x", "clear_alerts", "Limpiar alertas"),
         ("a", "approve", "Aprobar equipos"),
         ("e", "report", "Reporte diario"),
+        ("f", "feed", "Alimentar"),
     ]
 
     def __init__(
@@ -282,6 +283,16 @@ class PetSecApp(App):
         self._interval = interval
         self.log_event(f"Listo: {name} va a vigilar la red cada {interval:.0f}s.")
         audit.record({"kind": "onboarding", "name": name, "interval": interval}, demo=self.demo)
+
+    def action_feed(self) -> None:
+        """Alimenta a la mascota (le sube el ánimo y el hambre)."""
+        before = self.state.hunger
+        self.state.feed(20.0)
+        self.state.energy = min(100.0, self.state.energy + 5.0)
+        self.state.save()
+        audit.record({"kind": "fed", "hunger": self.state.hunger}, demo=self.demo)
+        self.log_event(f"Ñam: la mascota comió (hambre {before:.0f} → {self.state.hunger:.0f}).")
+        self._refresh_ui()
 
     def action_report(self) -> None:
         """Pide al cerebro un reporte ejecutivo de la red."""
