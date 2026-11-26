@@ -5,47 +5,90 @@
 PetSec adopta tu red local, la vigila de forma continua, reacciona a lo que
 encuentra (ánimo, XP, evolución) y te explica lo que pasa en lenguaje natural.
 
-> Estado: en desarrollo — el código lo escribe la IA del reto (RetoIA BugCON 2026)
-> siguiendo [`PETSEC.md`](PETSEC.md) y la secuencia de fases de [`PROMPTS.md`](PROMPTS.md).
+```
+   /\\_/\      PetSec · nivel 3 · 340 XP · worried
+  ( o.o )     equipos: 11 · alertas activas: 1
+   > ^ <     tokens: 412 prompt · 190 completion · 60 reasoning
+  /|_|\
+```
 
-## Qué va a hacer
+## Qué hace
 
-- **Inventario LAN**: descubrimiento de equipos (ping sweep + `ip neigh`), IP/MAC/hostname,
-  detección de equipos nuevos.
-- **Escaneo TCP concurrente** con límite, banner grabbing y fingerprint de servicio.
-- **TLS**: emisor, expiración y alerta a <14 días del vencimiento.
-- **Ciclo autónomo**: chequeos programados con alertas de caída, recuperación y
-  equipos nuevos.
-- **Cerebro IA** (proxy del reto): análisis de ciclo, chat en lenguaje natural y
-  explicación de alertas, con presupuesto de tokens visible.
-- **Mascota**: 4 formas (huevo → cría → adulto → guardián), XP, niveles y logros.
+| Módulo | Qué resuelve |
+|---|---|
+| **Inventario LAN** | Descubre equipos (ping sweep + `ip neigh`), IP/MAC/hostname, y alerta de equipos nuevos. Sin root y sin scapy. |
+| **Escaneo TCP** | Barrido concurrente con límite de conexiones, banner grabbing y fingerprint de servicio. |
+| **Riesgos conocidos** | Marca puertos expuestos (Telnet, SMB, Redis, MySQL…) con su nota de riesgo. |
+| **TLS** | Lee el certificado: emisor, expiración, self-signed y alerta a <14 días. |
+| **DNS** | Resuelve y vigila cambios de resolución. |
+| **Ciclo autónomo** | Compara contra el snapshot previo y dispara alertas de caída, recuperación y equipos nuevos. |
+| **Cerebro IA** | Explica los eventos, responde preguntas en lenguaje natural y arma el reporte. Todo con el presupuesto de tokens a la vista. |
+| **Mascota** | 4 formas (huevo → cría → adulto → guardián), XP, niveles y 8 logros. |
 
 ## Instalación
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
+curl -LsSf https://astral.sh/uv/install.sh | sh   # si no tenés uv
 uv sync
 ```
 
 ## Uso
 
 ```bash
-uv run petsec          # TUI
-uv run petsec scan     # escaneo puntual
-uv run petsec status   # estado de la mascota
-uv run petsec talk "¿qué cambió en la red?"
-uv run petsec demo     # modo demo con red ficticia (no toca la LAN)
+uv run petsec            # TUI (dashboard + chat + historial)
+uv run petsec scan       # escaneo puntual, salida legible
+uv run petsec status     # estado de la mascota y gasto de tokens
+uv run petsec talk "¿qué cambió hoy en la red?"
+uv run petsec report     # reporte ejecutivo generado por la IA
+uv run petsec history    # últimos eventos registrados
+uv run petsec demo       # modo demo: red ficticia, no toca la LAN
 ```
 
-Configuración por variables de entorno: `PETSEC_AI_BASE_URL`, `PETSEC_AI_MODEL`,
-`PETSEC_AI_API_KEY`, `PETSEC_INTERVAL`, `PETSEC_PORTS`, `PETSEC_DEMO`.
+### Configuración
+
+| Variable | Default | Para qué |
+|---|---|---|
+| `PETSEC_AI_BASE_URL` | `https://llm.retoia.app/v1` | Proxy OpenAI-compatible |
+| `PETSEC_AI_MODEL` | `retoia-auto` | Modelo |
+| `PETSEC_AI_API_KEY` | — | Si falta, se busca en `~/.local/share/opencode/auth.json`; si tampoco, modo silencioso |
+| `PETSEC_STATE_DIR` | `~/.local/state/petsec` | Estado y auditoría |
+| `PETSEC_INTERVAL` | `60` | Segundos entre ciclos |
+| `PETSEC_PORTS` | top 12 puertos | Ej: `22,80,8000-8010` |
+| `PETSEC_DEMO` | `0` | `1` = modo demo |
+
+## Atajos de la TUI
+
+`q` salir · `s` escanear · `r` ciclo inmediato · `p` pausar/reanudar · `c` chat ·
+`l` historial · `d` refrescar.
+
+## Demo de 5 minutos
+
+| Min | Qué mostrar |
+|---|---|
+| 0:00–0:30 | La mascota nace y saluda: `petsec demo` (o la TUI) |
+| 0:30–1:30 | Escaneo en vivo: `petsec scan` sobre la red del venue |
+| 1:30–2:30 | Servicio caído → la mascota se pone `sick` y la IA explica el hallazgo |
+| 2:30–3:30 | Chat: "¿qué es el puerto 22?" → respuesta con contexto real |
+| 3:30–4:15 | El servicio vuelve: recuperación, XP y nivel up en pantalla |
+| 4:15–5:00 | Logros, evolución y cierre: "un guardián que crece con tu red" |
+
+### Checklist antes de presentar
+
+- [ ] `uv sync` hecho y `uv run pytest` verde
+- [ ] `uv run petsec scan` responde sobre la red del venue
+- [ ] `uv run petsec talk "hola"` responde (proxy con key cargada)
+- [ ] `uv run petsec demo` levanta la TUI sin tocar la LAN
+- [ ] Terminal con el tema renderizando bien (sprites ASCII puro: no depende de Nerd Font)
+- [ ] Plan B: si la red del venue falla, se presenta con `petsec demo`
 
 ## Desarrollo
 
 ```bash
-uv run pytest
+uv run pytest        # 55 tests, sin tocar la LAN ni el proxy
 uv run ruff check
+uv run ruff format
 ```
 
-Ver [`NOTAS_ENTORNO.md`](NOTAS_ENTORNO.md) para el detalle del entorno verificado
-(proxy, red, decisiones) y [`ENGAGEMENT.md`](ENGAGEMENT.md) para el alcance.
+Documentos del proyecto: [`PETSEC.md`](PETSEC.md) (especificación técnica),
+[`PROMPTS.md`](PROMPTS.md) (secuencia de fases), [`ENGAGEMENT.md`](ENGAGEMENT.md)
+(alcance) y [`NOTAS_ENTORNO.md`](NOTAS_ENTORNO.md) (entorno verificado).

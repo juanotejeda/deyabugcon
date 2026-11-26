@@ -10,18 +10,42 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Footer, Header, Static
 
+from petsec.net import demo as demo_seed
+from petsec.net import dns as dns_mod
 from petsec.net import watch as watch_mod
 from petsec.pet import xp as xp_mod
 from petsec.pet.brain import Brain, Budget
 from petsec.pet.moods import NetSummary, derive_mood, mood_text
 from petsec.pet.state import PetState
 from petsec.store import audit
+from petsec.ui.screens import HistoryScreen
 from petsec.ui.theme import APP_CSS, DIM
 from petsec.ui.widgets.chat import ChatPanel
 from petsec.ui.widgets.panels import LogPanel, StatusPanel
 from petsec.ui.widgets.pet import PetPanel
 
 DEFAULT_INTERVAL = 60.0
+
+
+def _device_entry(device, now: float) -> dict:
+    """Normaliza un equipo (Device o dict) al formato del estado."""
+    if isinstance(device, dict):
+        return {
+            "ip": device.get("ip"),
+            "mac": device.get("mac"),
+            "hostname": device.get("hostname"),
+            "state": device.get("state", "unknown"),
+            "first_seen": device.get("first_seen") or now,
+            "last_seen": now,
+        }
+    return {
+        "ip": device.ip,
+        "mac": device.mac,
+        "hostname": device.hostname,
+        "state": device.state,
+        "first_seen": device.first_seen or now,
+        "last_seen": now,
+    }
 
 
 class PetSecApp(App):
@@ -38,6 +62,7 @@ class PetSecApp(App):
         ("r", "cycle", "Ciclo ya"),
         ("p", "pause", "Pausar/Reanudar"),
         ("d", "refresh", "Refrescar"),
+        ("l", "history", "Historial"),
     ]
 
     def __init__(
@@ -49,6 +74,8 @@ class PetSecApp(App):
         self.demo = demo or os.environ.get("PETSEC_DEMO") == "1"
         self.paused = False
         self._cycle_lock = False
+        self._demo_elapsed = 0.0
+        self._demo_fired: set[str] = set()
 
     # -- layout ----------------------------------------------------------
     def compose(self) -> ComposeResult:
@@ -65,6 +92,8 @@ class PetSecApp(App):
     def on_mount(self) -> None:
         self._interval = float(self.state.config.get("interval", DEFAULT_INTERVAL))
         self._timer = self.set_interval(self._interval, self._auto_cycle)
+        if self.demo:
+            self._demo_timer = self.set_interval(5.0, self._demo_tick)
         self._refresh_ui()
         self.log_event(f"PetSec despertando. Intervalo de ciclo: {self._interval:.0f}s")
         if self.brain.available:
@@ -76,6 +105,22 @@ class PetSecApp(App):
     # -- ciclo -----------------------------------------------------------
     async def _initial_cycle(self) -> None:
         await self._cycle()
+
+    def _demo_tick(self) -> None:
+        """Avanza el guion del modo demo: dispara los eventos cronometrados."""
+        self._demo_elapsed += 5.0
+        for event in demo_seed.scripted_events(self._demo_elapsed):
+            key = f"{event.get('kind')}:{event.get('host', event.get('ip'))}:{event.get('port')}"
+            if key in self._demo_fired:
+                continue
+            self._demo_fired.add(key)
+            result = watch_mod.CycleResult(
+                devices=list(self.state.devices),
+                services=list(self.state.services),
+                events=[event],
+                changed=True,
+            )
+            self.run_worker(self._apply(result), exclusive=False)
 
     async def _auto_cycle(self) -> None:
         if not self.paused:
@@ -90,6 +135,8 @@ class PetSecApp(App):
                 known_devices=self.state.devices,
                 known_services=self.state.services,
                 demo=self.demo,
+                dns_names=list(self.state.config.get("dns_names", [])),
+                known_dns=dict(self.state.config.get("dns_resolutions", {})),
             )
             await self._apply(result)
         except Exception as exc:  # noqa: BLE001 - el monitoreo nunca se cae
@@ -100,20 +147,14 @@ class PetSecApp(App):
     async def _apply(self, result: watch_mod.CycleResult) -> None:
         now = time.time()
         known = {d.get("ip") for d in self.state.devices}
-        self.state.devices = [
-            {
-                "ip": d.ip,
-                "mac": d.mac,
-                "hostname": d.hostname,
-                "state": d.state,
-                "first_seen": d.first_seen or now,
-                "last_seen": now,
-            }
-            for d in result.devices
-        ]
-        self.state.services = list(result.services)
+        if result.devices:
+            self.state.devices = [_device_entry(d, now) for d in result.devices]
+        if result.services:
+            self.state.services = list(result.services)
         for event in result.events:
             record = audit.record({"kind": event.get("kind"), **event})
+            if event.get("kind") == "service_up":
+                self._resolve_alert(event)
             self.state.alerts.append(
                 {
                     "id": record["id"],
@@ -130,8 +171,12 @@ class PetSecApp(App):
 
         self._update_mood(result)
         self._award_xp(result, known)
+        self._unlock_achievements()
         await self._explain(result)
         self.state.spend = self.brain.budget.to_dict()
+        for name in self.state.config.get("dns_names", []):
+            resolutions = await dns_mod.resolve(name)
+            self.state.config.setdefault("dns_resolutions", {})[name] = resolutions
         self.state.save()
         self._refresh_ui()
 
@@ -183,7 +228,11 @@ class PetSecApp(App):
         if not result.events or not self.brain.available:
             return
         context = self._context_snapshot()
-        text = await self.brain.explain_events(result.events, context=context)
+        try:
+            text = await self.brain.explain_events(result.events, context=context)
+        except Exception as exc:  # noqa: BLE001 - la IA nunca debe cortar el ciclo
+            self.log(f"El cerebro falló: {type(exc).__name__}", "medium")
+            return
         if not text:
             self.log_event("El cerebro no pudo explicar los eventos (sigo vigilando).", "medium")
             return
@@ -191,6 +240,51 @@ class PetSecApp(App):
         for alert in self.state.alerts[-len(result.events) :]:
             alert["explanation"] = text
         self.state.xp += xp_mod.XP_REWARDS["explanation"]
+
+    def _resolve_alert(self, event: dict) -> None:
+        """Cierra la alerta de caída del servicio que acaba de volver."""
+        for alert in self.state.alerts:
+            if (
+                alert.get("kind") == "service_down"
+                and alert.get("active")
+                and alert.get("host") == event.get("host")
+                and alert.get("port") == event.get("port")
+            ):
+                alert["active"] = False
+                audit.record(
+                    {
+                        "kind": "service_recovered",
+                        "host": event.get("host"),
+                        "port": event.get("port"),
+                    }
+                )
+                self.log(f"Recuperado: {event.get('host')}:{event.get('port')}", "info")
+
+    def _stats(self) -> dict:
+        """Estadísticas para evaluar los logros."""
+        kinds = [a.get("kind") for a in self.state.alerts]
+        return {
+            "alerts": len(kinds),
+            "devices": len(self.state.devices),
+            "new_devices": kinds.count("new_device"),
+            "full_scan": bool(self.state.devices) and bool(self.state.services),
+            "cert_warnings": kinds.count("cert_expiring"),
+            "recoveries": kinds.count("service_up"),
+            "level": self.state.level,
+        }
+
+    def _unlock_achievements(self) -> None:
+        """Desbloquea logros nuevos y los anuncia."""
+        unlocked = set(xp_mod.evaluate_achievements(self._stats()))
+        new = unlocked - set(self.state.achievements)
+        if not new:
+            return
+        catalog = {a["id"]: a for a in xp_mod.achievement_catalog()}
+        for achievement_id in sorted(new):
+            self.state.achievements.append(achievement_id)
+            info = catalog.get(achievement_id, {})
+            self.log(f"Logro desbloqueado: {info.get('title', achievement_id)}", "info")
+            audit.record({"kind": "achievement", "id": achievement_id})
 
     def _context_snapshot(self) -> str:
         devices = ", ".join(
@@ -215,9 +309,10 @@ class PetSecApp(App):
             self.query_one(PetPanel).refresh_state(self.state)
             self.query_one(StatusPanel).refresh_state(self.state, ai_status=self.brain.status)
             bar = self.query_one("#status-bar", Static)
+            missing, total = xp_mod.xp_to_next_level(self.state.xp)
             bar.update(
-                f"{self.state.name} · nivel {self.state.level} · {self.state.xp} XP · "
-                f"{self.state.mood} · {self.brain.status} · "
+                f"{self.state.name} · nivel {self.state.level} · {self.state.xp} XP "
+                f"(faltan {missing}/{total}) · {self.state.mood} · {self.brain.status} · "
                 f"tokens {self.brain.budget.total} {DIM}"
             )
         except Exception:  # noqa: BLE001 - antes del mount
@@ -240,6 +335,9 @@ class PetSecApp(App):
 
     def action_refresh(self) -> None:
         self._refresh_ui()
+
+    def action_history(self) -> None:
+        self.push_screen(HistoryScreen())
 
     def action_focus_chat(self) -> None:
         self.query_one("#chat-input").focus()

@@ -39,7 +39,21 @@ y para el guion de la demo.
   debe combinar ping + `ip neigh` y no depender solo de ICMP).
 - De aquí la decisión: **sin scapy y sin root**.
 
-## Decisiones tomadas (conCaller)
+## Hallazgos durante la implementación
+- `ip neigh` guarda los **intentos fallidos** del propio sweep: hay que filtrar los
+  estados `FAILED`/`INCOMPLETE` o la red aparecen 254 equipos falsos.
+- Con el filtro, la LAN real de esta máquina da **11 equipos** y 8 servicios abiertos
+  (22/53/80 en el gateway, 80 en dos equipos, 445 local, 8080).
+- Escaneo completo sobre esa LAN: **~16 s** con 12 puertos y 64 conexiones simultáneas.
+- El `max_tokens=900` con el proxy da respuestas limpias; con 20 devolvió vacío.
+- El proxy **cachea prefijos**: mandar el snapshot como prefijo estable abarata el contexto.
+- En modo demo hay que **saltar el chequeo de certificados**: los IPs ficticios no
+  routables hacen que cada TLS tarde su timeout y bloquea el ciclo.
+- `Textual`: `Static` ya define `_render()` — no lo sobreescribas (rompe el render);
+  usá `update()`. Y `content-align` requiere dos valores (`center middle`).
+- `App.log` es método de la app: sobreescribirlo rompe el arranque (usá `log_event`).
+
+## Decisiones tomadas (con el dueño)
 - Modalidad **individual**, temática **01 — Seguridad general**, nombre **PetSec**
   (provisional).
 - Stack **Python + Textual** (decisión del dueño). deyagotchi (Go) queda como

@@ -1,0 +1,127 @@
+"""Tests de la TUI: ciclo, alertas, logros, historial y modo demo."""
+
+from __future__ import annotations
+
+import asyncio
+
+from petsec.net import demo as demo_seed
+from petsec.net import watch as watch_mod
+from petsec.pet.brain import Budget
+from petsec.pet.state import PetState
+from petsec.ui.app import PetSecApp
+from petsec.ui.screens import HistoryScreen
+
+
+class FakeBrain:
+    """Cerebro falso: los tests no deben tocar el proxy."""
+
+    def __init__(self) -> None:
+        self.budget = Budget()
+        self.last_error = None
+        self.model = "fake"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def status(self) -> str:
+        return "IA: fake"
+
+    async def explain_events(self, events, context=""):
+        return "explicación de prueba"
+
+    async def chat(self, question, context=""):
+        return "respuesta de prueba"
+
+
+async def _scan(app) -> None:
+    await app._cycle()
+    await asyncio.sleep(0)
+    await app._cycle()
+
+
+async def test_demo_cycle_populates_devices_and_alerts() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app._cycle()
+        assert len(app.state.devices) == 5
+        assert app.state.services
+        assert app.state.alerts
+
+
+async def test_achievements_are_unlocked() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app._cycle()
+        assert "first_alert" in app.state.achievements
+        assert "new_device" in app.state.achievements
+
+
+async def test_service_recovery_closes_the_alert() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app._cycle()
+        app.state.alerts.append(
+            {
+                "id": "x",
+                "kind": "service_down",
+                "host": "192.168.7.20",
+                "port": 443,
+                "active": True,
+                "severity": "critical",
+            }
+        )
+        event = {"kind": "service_up", "host": "192.168.7.20", "port": 443, "severity": "info"}
+        await app._apply(
+            watch_mod.CycleResult(devices=[], services=[], events=[event], changed=True)
+        )
+        assert app.state.alerts[-1]["active"] is False
+
+
+async def test_demo_timeline_fires_scripted_events() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app._cycle()
+        for _ in range(3):
+            app._demo_tick()
+        await asyncio.sleep(0.3)
+        await pilot.pause()
+        kinds = {a.get("kind") for a in app.state.alerts}
+        assert "service_down" in kinds
+
+
+async def test_history_screen_opens() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        app.action_history()
+        await pilot.pause()
+        assert isinstance(app.screen, HistoryScreen)
+
+
+async def test_status_bar_shows_tokens_and_xp() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app._cycle()
+        await pilot.pause()
+        assert app.state.xp > 0
+        assert app.query_one("#status-bar") is not None
+
+
+def test_pet_state_defaults_are_sane() -> None:
+    state = PetState()
+    assert state.level == 1
+    assert state.form == "egg"
+    assert state.mood == "happy"
+
+
+def test_demo_seed_has_five_devices() -> None:
+    devices, services = demo_seed.fake_network()
+    assert len(devices) == 5
+    assert any(s["port"] == 445 for s in services)

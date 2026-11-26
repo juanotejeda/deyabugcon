@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from petsec.net import demo as demo_seed
+from petsec.net import dns as dns_mod
 from petsec.net.discover import Device, discover
 from petsec.net.ports import OPEN, TOP_PORTS, scan_many
 from petsec.net.services import fingerprint, grab_banner, risk_note
@@ -158,6 +159,38 @@ async def check_certificates(
     return events
 
 
+async def check_dns(
+    names: list[str], known: dict[str, list[str]] | None = None
+) -> list[dict[str, Any]]:
+    """Vigila resoluciones DNS y avisa si cambian."""
+    events: list[dict[str, Any]] = []
+    known = known or {}
+    for name in names:
+        current = await dns_mod.resolve(name)
+        previous = known.get(name, [])
+        for addr in current:
+            if addr not in previous:
+                events.append(
+                    {
+                        "kind": "dns_changed",
+                        "name": name,
+                        "change": f"+{addr}",
+                        "severity": "low",
+                    }
+                )
+        for addr in previous:
+            if addr not in current:
+                events.append(
+                    {
+                        "kind": "dns_changed",
+                        "name": name,
+                        "change": f"-{addr}",
+                        "severity": "medium",
+                    }
+                )
+    return events
+
+
 async def run_cycle(
     known_devices: list[dict[str, Any]] | None = None,
     known_services: list[dict[str, Any]] | None = None,
@@ -165,6 +198,8 @@ async def run_cycle(
     ports: list[int] | None = None,
     demo: bool = False,
     concurrency: int = 64,
+    dns_names: list[str] | None = None,
+    known_dns: dict[str, list[str]] | None = None,
 ) -> CycleResult:
     """Ejecuta un ciclo completo y devuelve dispositivos, servicios y eventos."""
     devices, services = await scan_network(
@@ -173,6 +208,7 @@ async def run_cycle(
     events = diff(known_devices or [], devices, known_services or [], services)
     if not demo:
         events += await check_certificates(services)
+        events += await check_dns(list(dns_names or []), known_dns)
     if demo and not known_devices:
         # El guion del modo demo dispara sus eventos en el primer ciclo.
         events += demo_seed.scripted_events(0.0)
