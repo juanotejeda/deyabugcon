@@ -40,29 +40,52 @@ Screen {
     background: #0b1120;
 }
 
+Horizontal {
+    height: 1fr !important;
+}
+
 #pet-panel {
-    width: 34;
+    width: 34 !important;
+    height: 1fr !important;
     border: round #7dd3fc;
     padding: 1 1;
 }
 
 #side-panel {
-    width: 1fr;
+    width: 1fr !important;
+    height: 1fr !important;
 }
 
 #log-panel {
-    height: 1fr;
+    height: 1fr !important;
+    min-height: 6 !important;
     border: round #334155;
 }
 
+#log-panel RichLog {
+    height: 1fr !important;
+}
+
+#log-panel Static {
+    height: 1 !important;
+}
+
 #status-panel {
-    height: 14;
+    height: 12 !important;
     border: round #334155;
 }
 
 #chat-panel {
-    height: 12;
+    height: 8 !important;
     border: round #7dd3fc;
+}
+
+#chat-panel RichLog {
+    height: 1fr !important;
+}
+
+#status-panel Static {
+    height: auto;
 }
 
 #pet-name {
@@ -73,7 +96,7 @@ Screen {
 
 #pet-sprite {
     content-align: center middle;
-    height: 12;
+    height: 12 !important;
 }
 
 #pet-mood {
@@ -82,7 +105,7 @@ Screen {
 
 #status-bar {
     dock: bottom;
-    height: 1;
+    height: 1 !important;
     background: #111827;
     color: #94a3b8;
 }

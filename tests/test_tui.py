@@ -125,3 +125,15 @@ def test_demo_seed_has_five_devices() -> None:
     devices, services = demo_seed.fake_network()
     assert len(devices) == 5
     assert any(s["port"] == 445 for s in services)
+
+
+async def test_layout_gives_room_to_log_and_status() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 30)) as pilot:
+        await pilot.pause()
+        await asyncio.sleep(0.2)
+        await pilot.pause()
+        log = app.query_one("#log-panel")
+        status = app.query_one("#status-panel")
+        assert log.size.height >= 4
+        assert status.size.height >= 8

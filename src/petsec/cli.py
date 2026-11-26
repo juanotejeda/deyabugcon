@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -51,6 +52,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         result = await watch_mod.run_cycle(
             known_devices=state.devices,
             known_services=state.services,
+            ports=parse_ports(os.environ.get("PETSEC_PORTS")),
             demo=demo,
         )
         print(f"Equipos descubiertos: {len(result.devices)}")

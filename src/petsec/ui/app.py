@@ -13,6 +13,7 @@ from textual.widgets import Footer, Header, Static
 from petsec.net import demo as demo_seed
 from petsec.net import dns as dns_mod
 from petsec.net import watch as watch_mod
+from petsec.net.ports import parse_ports
 from petsec.pet import xp as xp_mod
 from petsec.pet.brain import Brain, Budget
 from petsec.pet.moods import NetSummary, derive_mood, mood_text
@@ -76,6 +77,7 @@ class PetSecApp(App):
         self._cycle_lock = False
         self._demo_elapsed = 0.0
         self._demo_fired: set[str] = set()
+        self._ports = parse_ports(os.environ.get("PETSEC_PORTS"))
 
     # -- layout ----------------------------------------------------------
     def compose(self) -> ComposeResult:
@@ -90,7 +92,9 @@ class PetSecApp(App):
         yield Footer()
 
     def on_mount(self) -> None:
-        self._interval = float(self.state.config.get("interval", DEFAULT_INTERVAL))
+        env_interval = os.environ.get("PETSEC_INTERVAL")
+        self._interval = float(env_interval or self.state.config.get("interval", DEFAULT_INTERVAL))
+        self._ports = parse_ports(os.environ.get("PETSEC_PORTS"))
         self._timer = self.set_interval(self._interval, self._auto_cycle)
         if self.demo:
             self._demo_timer = self.set_interval(5.0, self._demo_tick)
@@ -134,6 +138,7 @@ class PetSecApp(App):
             result = await watch_mod.run_cycle(
                 known_devices=self.state.devices,
                 known_services=self.state.services,
+                ports=self._ports,
                 demo=self.demo,
                 dns_names=list(self.state.config.get("dns_names", [])),
                 known_dns=dict(self.state.config.get("dns_resolutions", {})),
