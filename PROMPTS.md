@@ -3,6 +3,10 @@
 > Cada fase es un prompt **copiable y pegable** en la IA del reto. El contexto
 > común es `PETSEC.md` (la IA debe leerlo antes de cada fase).
 >
+> **Estado actual**: las fases 1 a 8 ya están implementadas y commiteadas (ver
+> `PETSEC.md` §8). La IA del reto **no debe reescribirlas**: partir de la fase 9
+> (robustez, streaming del chat, reporte diario en la TUI, tendencia) y luego la 10.
+>
 > **Regla de oro**: al terminar cada fase, `uv run pytest` debe estar verde y
 > `uv run ruff check` limpio, y hay que commitear. Si no compila, no se avanza.
 > Si una fase se demora, se recorta alcance de esa fase, nunca de las siguientes.
@@ -91,7 +95,11 @@ demo completa offline."
 **Listo cuando**: `petsec demo` muestra un ciclo completo con alertas sin tocar la red real.
 
 ## Fase 9 — Robustez y documentación (h30–h34)
-**Prompt**: "Fase 9. Tests end-to-end del flujo principal, manejo de errores (proxy
+**Prompt**: "Fase 9. El proyecto ya tiene las fases 1 a 8 implementadas y los tests
+verdes: NO reescribas lo que funciona. Trabajá sobre lo que falta: (a) streaming en
+el chat de la TUI con el SDK OpenAI, (b) reporte diario en la TUI, (c) historial con
+tendencia simple (últimos N ciclos) sin depender de librerías nuevas, (d) tests
+end-to-end del flujo principal, manejo de errores (proxy
 caído, sin red, sin permisos, cert inválido), `README.md` con instalación, uso,
 capturas y **checklist de la demo** (guion de 5 min paso a paso), y
 `DEMO_CHECKLIST.md` si conviene. Sin secrets en el repo."

@@ -216,3 +216,32 @@ Variables de entorno (con defaults sensatos, cero configuración obligatoria):
 
 Gestión/auditoría Wi-Fi, captura inalámbrica, ataque activo, exploited remoto.
 PetSec solo **observa y explica**.
+
+---
+
+## 8. Estado de implementación (2026-11-26)
+
+| Fase | Estado | Notas |
+|---|---|---|
+| 1 — Esqueleto TUI | ✅ | Layout de 3 paneles verificado con `scripts/tui_text.py` |
+| 2 — Mascota viva | ✅ | `store/jsonstore`, `pet/state`, `pet/moods`, `pet/xp`, sprite animado |
+| 3 — Módulos de red | ✅ | `ip neigh` + ping sweep, puertos, banners, TLS, DNS; tests sin LAN |
+| 4 — Cerebro IA | ✅ | Cliente con reintentos, presupuesto prompt/completion/reasoning, snapshot cacheable |
+| 5 — Ciclo autónomo | ✅ | Diff contra snapshot, alertas, ciclo de vida, auditoría JSONL, historial en TUI |
+| 6 — XP/evolución/logros | ✅ | 4 formas, 8 logros, barra de XP, level up anunciado |
+| 7 — Pulido de TUI | ✅ | Tema propio, onboarding, confirmaciones, atajos, errores amigables |
+| 8 — Modo demo | ✅ | `petsec demo` con semilla ficticia y guion cronometrado; estado separado del real |
+| 9 — Robustez/documentación | 🟡 | Falta: streaming en el chat, reporte diario en la TUI, tendencia |
+| 10 — Congelamiento | ⬜ | Empieza en la hora 34 del reto |
+
+### Decisiones tomadas durante la implementación
+
+- **El modo demo tiene estado y auditoría propios** (`state-demo.json`, `audit-demo.jsonl`)
+  para no contaminar el estado real de la red.
+- **El primer escaneo es un inventario, no una alerta**: los equipos y servicios
+  descubiertos en el primer ciclo se marcan `severity: info` y no bajan el ánimo.
+- **Los equipos que no responden a ping pero aparecen en `ip neigh` con MAC** se cuentan
+  como equipos; los estados `FAILED`/`INCOMPLETE` se descartan.
+- **La IA es siempre opcional**: `Brain(enabled=False)` deja la app en modo silencioso.
+- **El panel de log necesita altura explícita**: con `1fr` dentro de un contenedor
+  `auto` quedaba en 0 filas; el layout está verificado con un test de regresión.
