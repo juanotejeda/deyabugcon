@@ -103,6 +103,34 @@ Horizontal {
     content-align: center middle;
 }
 
+#onboarding-dialog {
+    width: 60;
+    height: auto;
+    padding: 1 2;
+    border: round #7dd3fc;
+    background: #111827;
+}
+
+#confirm-dialog {
+    width: 54;
+    height: auto;
+    padding: 1 2;
+    border: round #f87171;
+    background: #111827;
+}
+
+#history-dialog {
+    width: 90;
+    height: 80%;
+    padding: 0 1;
+    border: round #7dd3fc;
+    background: #111827;
+}
+
+#onboarding-dialog Input {
+    margin-bottom: 1;
+}
+
 #status-bar {
     dock: bottom;
     height: 1 !important;

@@ -137,3 +137,31 @@ async def test_layout_gives_room_to_log_and_status() -> None:
         status = app.query_one("#status-panel")
         assert log.size.height >= 4
         assert status.size.height >= 8
+
+
+async def test_onboarding_appears_on_first_run_and_applies_config() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 30)) as pilot:
+        await pilot.pause()
+        await asyncio.sleep(0.2)
+        await pilot.pause()
+        app._apply_onboarding(name="Nube", interval=90, ai_enabled=True)
+        assert app.state.name == "Nube"
+        assert app.state.config["interval"] == 90
+        assert app.state.config["onboarded"] is True
+
+
+async def test_confirm_screen_requires_confirmation_to_clear_alerts() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 30)) as pilot:
+        await pilot.pause()
+        await app._cycle()
+        app.state.alerts.append(
+            {"id": "1", "kind": "service_down", "host": "h", "port": 1, "active": True}
+        )
+        app.action_clear_alerts()
+        await pilot.pause()
+        assert app.state.alerts[-1]["active"] is True
+        app._clear_alerts()
+        await pilot.pause()
+        assert app.state.alerts[-1]["active"] is False

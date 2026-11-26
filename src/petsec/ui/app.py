@@ -19,7 +19,7 @@ from petsec.pet.brain import Brain, Budget
 from petsec.pet.moods import NetSummary, derive_mood, mood_text
 from petsec.pet.state import PetState
 from petsec.store import audit
-from petsec.ui.screens import HistoryScreen
+from petsec.ui.screens import ConfirmScreen, HistoryScreen, OnboardingScreen
 from petsec.ui.theme import APP_CSS, DIM
 from petsec.ui.widgets.chat import ChatPanel
 from petsec.ui.widgets.panels import LogPanel, StatusPanel
@@ -64,6 +64,7 @@ class PetSecApp(App):
         ("p", "pause", "Pausar/Reanudar"),
         ("d", "refresh", "Refrescar"),
         ("l", "history", "Historial"),
+        ("x", "clear_alerts", "Limpiar alertas"),
     ]
 
     def __init__(
@@ -71,7 +72,13 @@ class PetSecApp(App):
     ) -> None:
         super().__init__()
         self.state = state or PetState()
-        self.brain = brain if brain is not None else Brain(budget=Budget(self.state.spend))
+        if brain is not None:
+            self.brain = brain
+        else:
+            self.brain = Brain(
+                budget=Budget(self.state.spend),
+                enabled=bool(self.state.config.get("ai_enabled", True)),
+            )
         self.demo = demo or os.environ.get("PETSEC_DEMO") == "1"
         self.paused = False
         self._cycle_lock = False
@@ -100,6 +107,8 @@ class PetSecApp(App):
             self._demo_timer = self.set_interval(5.0, self._demo_tick)
         self._refresh_ui()
         self.log_event(f"PetSec despertando. Intervalo de ciclo: {self._interval:.0f}s")
+        if not self.state.config.get("onboarded") and not self.demo:
+            self.push_screen(OnboardingScreen(on_finish=self._apply_onboarding))
         if self.brain.available:
             self.log_event(f"Cerebro conectado: {self.brain.model}")
         else:
@@ -245,6 +254,38 @@ class PetSecApp(App):
         for alert in self.state.alerts[-len(result.events) :]:
             alert["explanation"] = text
         self.state.xp += xp_mod.XP_REWARDS["explanation"]
+
+    def _apply_onboarding(self, name: str, interval: float, ai_enabled: bool) -> None:
+        """Aplica lo que el usuario respondió en el onboarding."""
+        self.state.name = name
+        self.state.config["interval"] = interval
+        self.state.config["ai_enabled"] = ai_enabled
+        self.state.config["onboarded"] = True
+        self.state.save()
+        self._interval = interval
+        self.log_event(f"Listo: {name} va a vigilar la red cada {interval:.0f}s.")
+        audit.record({"kind": "onboarding", "name": name, "interval": interval})
+
+    def action_clear_alerts(self) -> None:
+        """Descarta las alertas activas (pide confirmación)."""
+        active = [a for a in self.state.alerts if a.get("active")]
+        if not active:
+            self.log_event("No hay alertas activas para descartar.")
+            return
+        self.push_screen(
+            ConfirmScreen(
+                f"¿Descartar {len(active)} alerta(s) activa(s)?",
+                on_confirm=self._clear_alerts,
+            )
+        )
+
+    def _clear_alerts(self) -> None:
+        for alert in self.state.alerts:
+            alert["active"] = False
+        self.state.save()
+        audit.record({"kind": "alerts_cleared"})
+        self.log_event("Alertas descartadas.")
+        self._refresh_ui()
 
     def _resolve_alert(self, event: dict) -> None:
         """Cierra la alerta de caída del servicio que acaba de volver."""

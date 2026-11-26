@@ -82,15 +82,17 @@ class Brain:
         api_key: str | None = None,
         budget: Budget | None = None,
         timeout: float = 45.0,
+        enabled: bool = True,
     ) -> None:
         self.model = model or os.environ.get("PETSEC_AI_MODEL", DEFAULT_MODEL)
         self.base_url = base_url or os.environ.get("PETSEC_AI_BASE_URL", DEFAULT_BASE_URL)
         self.timeout = timeout
         self.budget = budget or Budget()
         self.last_error: str | None = None
+        self.enabled = enabled
         self._client = client
         self._api_key = api_key
-        if self._client is None:
+        if self._client is None and enabled:
             self._client = self._build_client()
 
     # -- infraestructura ------------------------------------------------
@@ -110,6 +112,8 @@ class Brain:
 
     @property
     def status(self) -> str:
+        if not self.enabled:
+            return "IA: desactivada"
         if self._client is None:
             return "IA: sin conexión"
         if self.last_error:
