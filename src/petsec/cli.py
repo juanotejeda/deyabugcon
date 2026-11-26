@@ -12,6 +12,7 @@ from pathlib import Path
 from petsec import __version__
 from petsec.net import watch as watch_mod
 from petsec.net.ports import parse_ports
+from petsec.pet import xp as xp_mod
 from petsec.pet.brain import Brain, Budget
 from petsec.pet.moods import NetSummary, derive_mood
 from petsec.pet.state import PetState
@@ -40,15 +41,16 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _load_state(path: Path | None) -> PetState:
-    return PetState.load(path or default_state_path())
+def _load_state(path: Path | None, demo: bool = False) -> PetState:
+    return PetState.load(path or default_state_path(demo=demo))
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
-    state = _load_state(args.state)
     demo = args.demo or args.command == "demo"
+    state = _load_state(args.state, demo=demo)
 
     async def run() -> None:
+        first_run = not state.devices
         result = await watch_mod.run_cycle(
             known_devices=state.devices,
             known_services=state.services,
@@ -86,16 +88,23 @@ def cmd_scan(args: argparse.Namespace) -> int:
             warnings=sum(1 for e in result.events if e.get("severity") == "medium"),
             cert_expiring=sum(1 for e in result.events if e.get("kind") == "cert_expiring"),
             down_services=sum(1 for e in result.events if e.get("kind") == "service_down"),
+            first_run=first_run,
         )
         state.mood = derive_mood(state, summary)
-        state.save(args.state or default_state_path())
+        gain = xp_mod.XP_REWARDS["scan"]
+        for event in result.events:
+            gain += xp_mod.XP_REWARDS.get(event.get("kind", ""), 0)
+        state.xp += gain
+        state.level = xp_mod.level_for_xp(state.xp)
+        state.form = xp_mod.form_for_level(state.level)
+        state.save()
 
     asyncio.run(run())
     return 0
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    state = _load_state(args.state)
+    state = _load_state(args.state, demo=args.demo or args.command == "demo")
     print(f"{state.name} · nivel {state.level} · {state.xp} XP · forma {state.form}")
     print(f"ánimo: {state.mood} · hambre {state.hunger:.0f} · energía {state.energy:.0f}")
     print(f"equipos: {len(state.devices)} · servicios: {len(state.services)}")
@@ -108,7 +117,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_talk(args: argparse.Namespace) -> int:
-    state = _load_state(args.state)
+    state = _load_state(args.state, demo=args.demo or args.command == "demo")
     brain = Brain(budget=Budget(state.spend))
     if not brain.available:
         print("El cerebro IA no está disponible (falta API key).", file=sys.stderr)
@@ -125,7 +134,7 @@ def cmd_talk(args: argparse.Namespace) -> int:
 
 
 def cmd_config(args: argparse.Namespace) -> int:
-    state = _load_state(args.state)
+    state = _load_state(args.state, demo=args.demo or args.command == "demo")
     config = {
         "interval": state.config.get("interval", 60),
         "ports": state.config.get("ports", parse_ports(None)),
@@ -138,14 +147,15 @@ def cmd_config(args: argparse.Namespace) -> int:
 
 
 def cmd_history(args: argparse.Namespace) -> int:
-    for event in audit.recent(20):
+    demo = args.demo or args.command == "demo"
+    for event in audit.recent(20, demo=demo):
         detail = json.dumps(event, ensure_ascii=False)
         print(f"{event.get('at', 0):.0f} [{event.get('kind')}] {detail}")
     return 0
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    state = _load_state(args.state)
+    state = _load_state(args.state, demo=args.demo or args.command == "demo")
     brain = Brain(budget=Budget(state.spend))
     if not brain.available:
         print("El cerebro IA no está disponible (falta API key).", file=sys.stderr)
@@ -164,8 +174,8 @@ def cmd_report(args: argparse.Namespace) -> int:
 def cmd_tui(args: argparse.Namespace) -> int:
     from petsec.ui.app import PetSecApp
 
-    state = _load_state(args.state)
     demo = args.demo or args.command == "demo"
+    state = _load_state(args.state, demo=demo)
     PetSecApp(state=state, demo=demo).run()
     return 0
 

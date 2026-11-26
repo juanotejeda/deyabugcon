@@ -35,6 +35,8 @@ class PetState:
         default_factory=lambda: {"prompt_tokens": 0, "completion_tokens": 0, "reasoning_tokens": 0}
     )
     config: dict[str, Any] = field(default_factory=dict)
+    #: Ruta del archivo de estado (no se serializa).
+    path: Path | str | None = None
 
     # -- ciclo de vida -------------------------------------------------
     def tick(self, now: float | None = None, decay_per_hour: float = 3.0) -> None:
@@ -103,7 +105,7 @@ class PetState:
         )
 
     def save(self, path: Path | str | None = None) -> None:
-        save(path or default_state_path(), self.to_dict())
+        save(path or self.path or default_state_path(), self.to_dict())
 
     @classmethod
     def load(
@@ -114,8 +116,11 @@ class PetState:
         target = path or default_state_path()
         data = load(target)
         if data is None:
-            return cls()
+            state = cls()
+            state.path = target
+            return state
         state = cls.from_dict(data)
+        state.path = target
         state.tick(now=now_fn() if now_fn else None)
         return state
 

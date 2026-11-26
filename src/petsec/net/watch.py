@@ -88,6 +88,7 @@ def diff(
     known_service_keys = {_service_key(s) for s in known_services}
     current_service_keys = {_service_key(s) for s in services}
 
+    first_discovery = not known_ips
     for device in devices:
         if device.ip not in known_ips:
             events.append(
@@ -95,16 +96,18 @@ def diff(
                     "kind": "new_device",
                     "ip": device.ip,
                     "mac": device.mac,
-                    "severity": "medium",
+                    # El primer inventario no es una alerta: es el estado inicial.
+                    "severity": "info" if first_discovery else "medium",
                 }
             )
 
+    first_run = not known_service_keys
     for service in services:
         key = _service_key(service)
         if key not in known_service_keys:
             events.append(
                 {
-                    "kind": "service_up",
+                    "kind": "service_found" if first_run else "service_up",
                     "host": service["host"],
                     "port": service["port"],
                     "service": service["service"],

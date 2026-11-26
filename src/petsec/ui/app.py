@@ -19,6 +19,7 @@ from petsec.pet.brain import Brain, Budget
 from petsec.pet.moods import NetSummary, derive_mood, mood_text
 from petsec.pet.state import PetState
 from petsec.store import audit
+from petsec.store.jsonstore import default_state_path
 from petsec.ui.screens import ConfirmScreen, HistoryScreen, OnboardingScreen
 from petsec.ui.theme import APP_CSS, DIM
 from petsec.ui.widgets.chat import ChatPanel
@@ -80,6 +81,8 @@ class PetSecApp(App):
                 enabled=bool(self.state.config.get("ai_enabled", True)),
             )
         self.demo = demo or os.environ.get("PETSEC_DEMO") == "1"
+        if self.state.path is None:
+            self.state.path = default_state_path(demo=self.demo)
         self.paused = False
         self._cycle_lock = False
         self._demo_elapsed = 0.0
@@ -166,7 +169,7 @@ class PetSecApp(App):
         if result.services:
             self.state.services = list(result.services)
         for event in result.events:
-            record = audit.record({"kind": event.get("kind"), **event})
+            record = audit.record({"kind": event.get("kind"), **event}, demo=self.demo)
             if event.get("kind") == "service_up":
                 self._resolve_alert(event)
             self.state.alerts.append(
@@ -183,7 +186,7 @@ class PetSecApp(App):
             )
             self.log_event(self._event_text(event), event.get("severity", "info"))
 
-        self._update_mood(result)
+        self._update_mood(result, first_run=not known)
         self._award_xp(result, known)
         self._unlock_achievements()
         await self._explain(result)
@@ -205,11 +208,14 @@ class PetSecApp(App):
             )
         if kind == "service_up":
             return f"Servicio recuperado: {event.get('host')}:{event.get('port')}"
+        if kind == "service_found":
+            service = event.get("service", "?")
+            return f"Detectado: {event.get('host')}:{event.get('port')} ({service})"
         if kind == "cert_expiring":
             return f"Certificado por vencer en {event.get('days_left')} días: {event.get('host')}"
         return f"Evento {kind}: {event}"
 
-    def _update_mood(self, result: watch_mod.CycleResult) -> None:
+    def _update_mood(self, result: watch_mod.CycleResult, first_run: bool = False) -> None:
         summary = NetSummary(
             devices=len(result.devices),
             open_services=len(result.services),
@@ -218,6 +224,7 @@ class PetSecApp(App):
             cert_expiring=sum(1 for e in result.events if e.get("kind") == "cert_expiring"),
             down_services=sum(1 for e in result.events if e.get("kind") == "service_down"),
             new_devices=sum(1 for e in result.events if e.get("kind") == "new_device"),
+            first_run=first_run,
         )
         self.state.mood = derive_mood(self.state, summary)
         self.log_event(
@@ -236,7 +243,10 @@ class PetSecApp(App):
             self.log_event(
                 f"¡Nivel {self.state.level}! Tu mascota ahora es {self.state.form}.", "info"
             )
-            audit.record({"kind": "level_up", "level": self.state.level, "form": self.state.form})
+            audit.record(
+                {"kind": "level_up", "level": self.state.level, "form": self.state.form},
+                demo=self.demo,
+            )
 
     async def _explain(self, result: watch_mod.CycleResult) -> None:
         if not result.events or not self.brain.available:
@@ -264,7 +274,7 @@ class PetSecApp(App):
         self.state.save()
         self._interval = interval
         self.log_event(f"Listo: {name} va a vigilar la red cada {interval:.0f}s.")
-        audit.record({"kind": "onboarding", "name": name, "interval": interval})
+        audit.record({"kind": "onboarding", "name": name, "interval": interval}, demo=self.demo)
 
     def action_clear_alerts(self) -> None:
         """Descarta las alertas activas (pide confirmación)."""
@@ -283,7 +293,7 @@ class PetSecApp(App):
         for alert in self.state.alerts:
             alert["active"] = False
         self.state.save()
-        audit.record({"kind": "alerts_cleared"})
+        audit.record({"kind": "alerts_cleared"}, demo=self.demo)
         self.log_event("Alertas descartadas.")
         self._refresh_ui()
 
@@ -330,7 +340,7 @@ class PetSecApp(App):
             self.state.achievements.append(achievement_id)
             info = catalog.get(achievement_id, {})
             self.log(f"Logro desbloqueado: {info.get('title', achievement_id)}", "info")
-            audit.record({"kind": "achievement", "id": achievement_id})
+            audit.record({"kind": "achievement", "id": achievement_id}, demo=self.demo)
 
     def _context_snapshot(self) -> str:
         devices = ", ".join(

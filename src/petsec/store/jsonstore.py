@@ -22,8 +22,9 @@ def state_dir() -> Path:
     return root / "petsec"
 
 
-def default_state_path() -> Path:
-    return state_dir() / "state.json"
+def default_state_path(demo: bool = False) -> Path:
+    """Ruta del estado. El modo demo usa un archivo aparte para no contaminar el real."""
+    return state_dir() / ("state-demo.json" if demo else "state.json")
 
 
 def load(path: Path | str) -> dict[str, Any] | None:

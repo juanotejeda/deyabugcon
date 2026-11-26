@@ -10,13 +10,18 @@ from typing import Any
 from petsec.store.jsonstore import state_dir
 
 
-def audit_path() -> Path:
-    return state_dir() / "audit.jsonl"
+def audit_path(demo: bool = False) -> Path:
+    """Ruta del log de eventos (el modo demo usa su propio archivo)."""
+    return state_dir() / ("audit-demo.jsonl" if demo else "audit.jsonl")
 
 
-def record(event: dict[str, Any], path: Path | str | None = None) -> dict[str, Any]:
+def record(
+    event: dict[str, Any],
+    path: Path | str | None = None,
+    demo: bool = False,
+) -> dict[str, Any]:
     """Agrega un evento al log y lo devuelve (con `at` y `id`)."""
-    target = Path(path) if path is not None else audit_path()
+    target = Path(path) if path is not None else audit_path(demo)
     target.parent.mkdir(parents=True, exist_ok=True)
     payload = dict(event)
     payload.setdefault("at", time.time())
@@ -26,9 +31,13 @@ def record(event: dict[str, Any], path: Path | str | None = None) -> dict[str, A
     return payload
 
 
-def recent(n: int = 50, path: Path | str | None = None) -> list[dict[str, Any]]:
+def recent(
+    n: int = 50,
+    path: Path | str | None = None,
+    demo: bool = False,
+) -> list[dict[str, Any]]:
     """Últimos n eventos, del más nuevo al más viejo."""
-    target = Path(path) if path is not None else audit_path()
+    target = Path(path) if path is not None else audit_path(demo)
     if not target.exists():
         return []
     events = [e for e in _read_all(target) if isinstance(e, dict)]
@@ -39,9 +48,10 @@ def query(
     kind: str | None = None,
     since: float | None = None,
     path: Path | str | None = None,
+    demo: bool = False,
 ) -> list[dict[str, Any]]:
     """Eventos filtrados por tipo y/o timestamp, del más nuevo al más viejo."""
-    target = Path(path) if path is not None else audit_path()
+    target = Path(path) if path is not None else audit_path(demo)
     out = []
     for event in _read_all(target):
         if not isinstance(event, dict):

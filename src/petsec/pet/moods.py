@@ -18,6 +18,7 @@ class NetSummary:
     cert_expiring: int = 0
     down_services: int = 0
     new_devices: int = 0
+    first_run: bool = False
     extra: dict = field(default_factory=dict)
 
     @property
@@ -31,7 +32,8 @@ def derive_mood(pet: PetState, net: NetSummary) -> str:
         return "sick"
     if pet.energy < 15:
         return "asleep"
-    if net.warnings > 0 or net.cert_expiring > 0 or net.new_devices > 0:
+    new_devices = net.new_devices if not net.first_run else 0
+    if net.warnings > 0 or net.cert_expiring > 0 or new_devices > 0:
         return "worried"
     if pet.hunger < 25 or pet.energy < 40:
         return "ok"
