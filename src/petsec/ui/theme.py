@@ -138,10 +138,10 @@ Horizontal {
 }
 
 #status-bar {
-    dock: bottom;
     height: 1 !important;
     background: #111827;
     color: #94a3b8;
+    padding: 0 1;
 }
 """
 

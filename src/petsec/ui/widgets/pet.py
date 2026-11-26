@@ -8,7 +8,8 @@ from textual.reactive import reactive
 from textual.widgets import Static
 
 from petsec.pet.state import PetState
-from petsec.ui.theme import mood_color
+from petsec.pet.trend import trend_lines
+from petsec.ui.theme import DIM, mood_color
 
 SPRITES: dict[str, list[str]] = {
     "egg": [
@@ -141,8 +142,12 @@ class PetPanel(Vertical):
         sprite.form = state.form
         sprite.mood = state.mood
         mood = self.query_one("#pet-mood", Static)
-        mood.update(
-            f"[{mood_color(state.mood)}]{state.mood}[/]\n"
-            f"hambre {state.hunger:.0f} · energía {state.energy:.0f}\n"
-            f"nivel {state.level} · {state.xp} XP · {state.form}"
-        )
+        lines = [
+            f"[{mood_color(state.mood)}]{state.mood}[/]",
+            f"hambre {state.hunger:.0f} · energía {state.energy:.0f}",
+            f"nivel {state.level} · {state.xp} XP · {state.form}",
+        ]
+        for label, spark in trend_lines(state.cycles, limit=24):
+            if spark:
+                lines.append(f"[{DIM}]{label}: {spark}[/]")
+        mood.update("\n".join(lines))

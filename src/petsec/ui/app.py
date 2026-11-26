@@ -23,7 +23,7 @@ from petsec.pet.trend import record_cycle
 from petsec.store import audit
 from petsec.store.jsonstore import default_state_path
 from petsec.ui.screens import ApproveScreen, ConfirmScreen, HistoryScreen, OnboardingScreen
-from petsec.ui.theme import APP_CSS, DIM
+from petsec.ui.theme import APP_CSS
 from petsec.ui.widgets.chat import ChatPanel
 from petsec.ui.widgets.panels import LogPanel, StatusPanel
 from petsec.ui.widgets.pet import PetPanel
@@ -410,10 +410,12 @@ class PetSecApp(App):
             self.query_one(StatusPanel).refresh_state(self.state, ai_status=self.brain.status)
             bar = self.query_one("#status-bar", Static)
             missing, total = xp_mod.xp_to_next_level(self.state.xp)
+            spend = self.brain.budget
             bar.update(
                 f"{self.state.name} · nivel {self.state.level} · {self.state.xp} XP "
                 f"(faltan {missing}/{total}) · {self.state.mood} · {self.brain.status} · "
-                f"tokens {self.brain.budget.total} {DIM}"
+                f"tokens {spend.prompt_tokens}p {spend.completion_tokens}c "
+                f"{spend.reasoning_tokens}r"
             )
         except Exception:  # noqa: BLE001 - antes del mount
             pass

@@ -67,7 +67,7 @@ petsec status     # estado de la mascota y gasto de tokens
 petsec talk "¿qué cambió hoy en la red?"
 petsec report     # reporte ejecutivo generado por la IA
 petsec history    # últimos eventos registrados
-petsec config     # configuración y rutas effective
+petsec config     # configuración y rutas efectivas
 petsec demo       # modo demo: red ficticia, no toca la LAN
 petsec --demo ... # mismo flag para cualquier comando
 ```

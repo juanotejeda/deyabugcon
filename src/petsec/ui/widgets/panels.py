@@ -9,7 +9,6 @@ from textual.containers import Vertical
 from textual.widgets import RichLog, Static
 
 from petsec.pet.state import PetState
-from petsec.pet.trend import trend_lines
 from petsec.ui.theme import DANGER, DIM, OK, WARN, severity_style
 
 
@@ -52,7 +51,7 @@ class StatusPanel(Vertical):
         table.add_column("Servicio")
         table.add_column("Estado")
 
-        for service in state.services[:8]:
+        for service in state.services[:6]:
             color = OK if service.get("state") == "open" else DIM
             table.add_row(
                 service.get("host", "?"),
@@ -64,7 +63,6 @@ class StatusPanel(Vertical):
             table.add_row("(sin servicios)", "", "", "")
 
         active_alerts = [a for a in state.alerts if a.get("active")]
-        spend = state.spend
         unapproved = state.unapproved_devices()
         lines = [
             table,
@@ -76,18 +74,7 @@ class StatusPanel(Vertical):
                 f"sin aprobar: {len(unapproved)} (tecla a)" if unapproved else "sin aprobar: 0",
                 style=WARN if unapproved else DIM,
             ),
-            Text(
-                f"tokens: {spend.get('prompt_tokens', 0)} prompt · "
-                f"{spend.get('completion_tokens', 0)} completion · "
-                f"{spend.get('reasoning_tokens', 0)} reasoning",
-                style=DIM,
-            ),
         ]
-        for label, spark in trend_lines(state.cycles):
-            if spark:
-                lines.append(Text(f"{label}: {spark}", style=DIM))
-        if ai_status:
-            lines.append(Text(ai_status, style=DIM))
         for alert in active_alerts[:3]:
             style = DANGER if alert.get("severity") == "critical" else WARN
             lines.append(
