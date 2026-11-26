@@ -26,24 +26,63 @@ encuentra (ánimo, XP, evolución) y te explica lo que pasa en lenguaje natural.
 | **Mascota** | 4 formas (huevo → cría → adulto → guardián), XP, niveles y 8 logros. |
 | **Aprobación** | Los equipos nuevos quedan *sin aprobar* y la mascota se pone `worried` hasta que los aprobás (`a`). |
 
-## Instalación
+## Cómo lo lanzo
+
+**Opción A — sin instalar nada (la del reto):**
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh   # si no tenés uv
-uv sync
+cd /home/Juano/deyabugcon
+uv sync          # instala dependencias (solo la primera vez)
+uv run petsec    # abre la TUI sobre la red real
 ```
 
-## Uso
+**Opción B — comando global `petsec` en el PATH:**
 
 ```bash
-uv run petsec            # TUI (dashboard + chat + historial)
-uv run petsec scan       # escaneo puntual, salida legible
-uv run petsec status     # estado de la mascota y gasto de tokens
-uv run petsec talk "¿qué cambió hoy en la red?"
-uv run petsec report     # reporte ejecutivo generado por la IA
-uv run petsec history    # últimos eventos registrados
-uv run petsec demo       # modo demo: red ficticia, no toca la LAN
+cd /home/Juano/deyabugcon
+uv tool install -e .   # deja el binario en ~/.local/bin/petsec
+petsec                 # desde cualquier carpeta
+petsec demo            # modo demo (red ficticia)
 ```
+
+**Opción C — atajos con make:**
+
+```bash
+make install   # uv sync
+make run       # TUI real
+make demo      # TUI demo
+make test      # 71 tests
+make lint      # ruff check + format --check
+make help      # todos los comandos
+```
+
+> Si `uv` no está en el PATH: `export PATH="$HOME/.local/bin:$PATH"`.
+
+### Comandos
+
+```bash
+petsec            # TUI (dashboard + chat + historial)
+petsec scan       # escaneo puntual, salida legible
+petsec status     # estado de la mascota y gasto de tokens
+petsec talk "¿qué cambió hoy en la red?"
+petsec report     # reporte ejecutivo generado por la IA
+petsec history    # últimos eventos registrados
+petsec config     # configuración y rutas effective
+petsec demo       # modo demo: red ficticia, no toca la LAN
+petsec --demo ... # mismo flag para cualquier comando
+```
+
+**Primer arranque**: al no existir estado, la TUI te muestra un onboarding de 30 s
+(nombre de la mascota, cada cuánto vigilar, si activar el cerebro). Después queda
+recordado en `~/.local/state/petsec/state.json`.
+
+### Si la IA no responde
+`petsec talk` y el chat necesitan la key del proxy. Se busca en este orden:
+1. `PETSEC_AI_API_KEY` (variable de entorno)
+2. `~/.local/share/opencode/auth.json` → `retoia.key` (ya está en esta máquina)
+3. sin key → **modo silencioso**: la red se sigue vigilando, solo no hay IA.
+
+Sin IA el panel muestra `IA: sin conexión` y el resto del producto funciona igual.
 
 ### Configuración
 

@@ -9,6 +9,7 @@ from textual.containers import Vertical
 from textual.widgets import RichLog, Static
 
 from petsec.pet.state import PetState
+from petsec.pet.trend import trend_lines
 from petsec.ui.theme import DANGER, DIM, OK, WARN, severity_style
 
 
@@ -82,6 +83,9 @@ class StatusPanel(Vertical):
                 style=DIM,
             ),
         ]
+        for label, spark in trend_lines(state.cycles):
+            if spark:
+                lines.append(Text(f"{label}: {spark}", style=DIM))
         if ai_status:
             lines.append(Text(ai_status, style=DIM))
         for alert in active_alerts[:3]:

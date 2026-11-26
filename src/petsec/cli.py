@@ -58,6 +58,11 @@ def cmd_scan(args: argparse.Namespace) -> int:
             ports=parse_ports(os.environ.get("PETSEC_PORTS")),
             demo=demo,
         )
+        if not result.devices and not demo:
+            print(
+                "No encontré equipos en la red local. "
+                "¿Estás conectado al mismo Wi-Fi? (probá `petsec demo` para ver la demo)."
+            )
         print(f"Equipos descubiertos: {len(result.devices)}")
         for device in result.devices:
             print(f"  {device.ip:<16} {device.mac or '-':<18} {device.hostname or '-'}")
@@ -193,4 +198,12 @@ def run(argv: list[str] | None = None) -> int:
     if handler is None:
         parser.print_help()
         return 2
-    return handler(args)
+    try:
+        return handler(args)
+    except KeyboardInterrupt:
+        print("\nCancelado.")
+        return 130
+    except Exception as exc:  # noqa: BLE001 - la CLI nunca muestra tracebacks
+        print(f"Algo salió mal: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print("PetSec sigue guardando el estado; volvé a intentarlo.", file=sys.stderr)
+        return 1

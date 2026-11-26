@@ -8,6 +8,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, RichLog, Static
 
+from petsec.pet.trend import trend_lines
 from petsec.store import audit
 
 
@@ -15,6 +16,10 @@ class HistoryScreen(ModalScreen):
     """Historial completo de eventos registrados."""
 
     BINDINGS = [("escape", "dismiss", "Cerrar")]
+
+    def __init__(self, cycles: list | None = None) -> None:
+        super().__init__()
+        self.cycles = cycles or []
 
     def compose(self) -> ComposeResult:
         with Vertical(id="history-dialog"):
@@ -26,9 +31,29 @@ class HistoryScreen(ModalScreen):
         events = audit.recent(200)
         if not events:
             log.write("Todavía no hay eventos registrados.")
-            return
         for event in events:
             log.write(f"[#94a3b8]{event.get('at', 0):.0f}[/] [{event.get('kind')}] {event}")
+        self.show_cycles(self.cycles)
+
+    def show_cycles(self, cycles: list[dict]) -> None:
+        """Agrega al modal el historial de ciclos y su tendencia."""
+        log = self.query_one("#history-log", RichLog)
+        cycles = cycles or self.cycles
+        if not cycles:
+            return
+        log.write("")
+        log.write("[#7dd3fc]--- Tendencia por ciclo ---[/]")
+        for label, spark in trend_lines(cycles):
+            log.write(f"[#94a3b8]{label:<10}[/] {spark}")
+        log.write("")
+        log.write("[#7dd3fc]--- Últimos ciclos ---[/]")
+        for cycle in cycles[-10:]:
+            log.write(
+                f"[#94a3b8]{cycle.get('at', 0):.0f}[/] "
+                f"equipos {cycle.get('devices', 0)} · "
+                f"servicios {cycle.get('services', 0)} · "
+                f"alertas {cycle.get('alerts', 0)}"
+            )
 
 
 class ConfirmScreen(ModalScreen):

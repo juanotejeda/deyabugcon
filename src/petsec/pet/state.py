@@ -31,6 +31,7 @@ class PetState:
     services: list[dict[str, Any]] = field(default_factory=list)
     alerts: list[dict[str, Any]] = field(default_factory=list)
     achievements: list[str] = field(default_factory=list)
+    cycles: list[dict[str, Any]] = field(default_factory=list)
     spend: dict[str, int] = field(
         default_factory=lambda: {"prompt_tokens": 0, "completion_tokens": 0, "reasoning_tokens": 0}
     )
@@ -92,6 +93,7 @@ class PetState:
             "services": self.services,
             "alerts": self.alerts,
             "achievements": self.achievements,
+            "cycles": self.cycles,
             "spend": dict(self.spend),
             "config": dict(self.config),
         }
@@ -114,6 +116,7 @@ class PetState:
             services=list(data.get("services") or []),
             alerts=list(data.get("alerts") or []),
             achievements=list(data.get("achievements") or []),
+            cycles=list(data.get("cycles") or []),
             spend={
                 "prompt_tokens": int(spend.get("prompt_tokens", 0)),
                 "completion_tokens": int(spend.get("completion_tokens", 0)),

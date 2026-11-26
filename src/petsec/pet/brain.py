@@ -10,6 +10,7 @@ Reglas duras (ver `PETSEC.md` §3.11):
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -24,6 +25,15 @@ MAX_TOKENS = 4000
 
 THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 OPEN_THINK_RE = re.compile(r"<think>.*", re.DOTALL | re.IGNORECASE)
+
+
+def _is_transient(exc: Exception) -> bool:
+    """¿El error es reintentable (red, timeout, 5xx)?"""
+    name = type(exc).__name__
+    if name in {"APIConnectionError", "APITimeoutError", "RateLimitError", "APIStatusError"}:
+        return True
+    status = getattr(exc, "status_code", None)
+    return isinstance(status, int) and status >= 500
 
 
 def strip_thinking(text: str) -> str:
@@ -153,6 +163,10 @@ class Brain:
                 )
             except Exception as exc:  # noqa: BLE001 - la IA nunca debe romper la app
                 self.last_error = type(exc).__name__
+                if attempts < 3 and _is_transient(exc):
+                    # Caída del proxy o timeout: se reintenta con espera corta.
+                    await asyncio.sleep(min(2**attempts, 5))
+                    continue
                 return ""
             usage = getattr(response, "usage", None)
             self.budget.add(usage)

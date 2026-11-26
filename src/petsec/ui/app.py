@@ -16,8 +16,10 @@ from petsec.net import watch as watch_mod
 from petsec.net.ports import parse_ports
 from petsec.pet import xp as xp_mod
 from petsec.pet.brain import Brain, Budget
+from petsec.pet.context import snapshot_context
 from petsec.pet.moods import NetSummary, derive_mood, mood_text
 from petsec.pet.state import PetState
+from petsec.pet.trend import record_cycle
 from petsec.store import audit
 from petsec.store.jsonstore import default_state_path
 from petsec.ui.screens import ApproveScreen, ConfirmScreen, HistoryScreen, OnboardingScreen
@@ -196,6 +198,13 @@ class PetSecApp(App):
         self._award_xp(result, known)
         self._unlock_achievements()
         await self._explain(result)
+        self.state.cycles = record_cycle(
+            self.state.cycles,
+            devices=len(result.devices),
+            services=len(result.services),
+            alerts=sum(1 for a in self.state.alerts if a.get("active")),
+            at=time.time(),
+        )
         self.state.eat(0.5 * len(result.services))
         self.state.spend = self.brain.budget.to_dict()
         for name in self.state.config.get("dns_names", []):
@@ -263,7 +272,7 @@ class PetSecApp(App):
         try:
             text = await self.brain.explain_events(result.events, context=context)
         except Exception as exc:  # noqa: BLE001 - la IA nunca debe cortar el ciclo
-            self.log(f"El cerebro falló: {type(exc).__name__}", "medium")
+            self.log_event(f"El cerebro falló: {type(exc).__name__}", "medium")
             return
         if not text:
             self.log_event("El cerebro no pudo explicar los eventos (sigo vigilando).", "medium")
@@ -362,7 +371,7 @@ class PetSecApp(App):
                         "port": event.get("port"),
                     }
                 )
-                self.log(f"Recuperado: {event.get('host')}:{event.get('port')}", "info")
+                self.log_event(f"Recuperado: {event.get('host')}:{event.get('port')}", "info")
 
     def _stats(self) -> dict:
         """Estadísticas para evaluar los logros."""
@@ -387,25 +396,12 @@ class PetSecApp(App):
         for achievement_id in sorted(new):
             self.state.achievements.append(achievement_id)
             info = catalog.get(achievement_id, {})
-            self.log(f"Logro desbloqueado: {info.get('title', achievement_id)}", "info")
+            self.log_event(f"Logro desbloqueado: {info.get('title', achievement_id)}", "info")
             audit.record({"kind": "achievement", "id": achievement_id}, demo=self.demo)
 
     def _context_snapshot(self) -> str:
-        devices = ", ".join(
-            f"{d.get('ip')}{'/' + d['mac'] if d.get('mac') else ''}"
-            for d in self.state.devices[:12]
-        )
-        services = ", ".join(
-            f"{s.get('host')}:{s.get('port')}/{s.get('service')}" for s in self.state.services[:12]
-        )
-        alerts = ", ".join(
-            f"{a.get('kind')} {a.get('host')}" for a in self.state.alerts[-8:] if a.get("active")
-        )
-        return (
-            f"equipos: {devices or 'ninguno'}\n"
-            f"servicios: {services or 'ninguno'}\n"
-            f"alertas activas: {alerts or 'ninguna'}"
-        )
+        """Snapshot compacto de la red para el cerebro."""
+        return snapshot_context(self.state)
 
     # -- UI --------------------------------------------------------------
     def _refresh_ui(self) -> None:
@@ -441,7 +437,7 @@ class PetSecApp(App):
         self._refresh_ui()
 
     def action_history(self) -> None:
-        self.push_screen(HistoryScreen())
+        self.push_screen(HistoryScreen(cycles=self.state.cycles))
 
     def action_focus_chat(self) -> None:
         self.query_one("#chat-input").focus()
