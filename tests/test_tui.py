@@ -165,3 +165,31 @@ async def test_confirm_screen_requires_confirmation_to_clear_alerts() -> None:
         app._clear_alerts()
         await pilot.pause()
         assert app.state.alerts[-1]["active"] is False
+
+
+async def test_new_devices_start_unapproved_and_can_be_approved() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 30)) as pilot:
+        await pilot.pause()
+        await app._cycle()
+        await pilot.pause()
+        pending = app.state.unapproved_devices()
+        assert pending
+        assert app.state.mood == "worried"
+        app._approve_device(pending[0]["ip"])
+        await pilot.pause()
+        assert pending[0]["ip"] not in [d["ip"] for d in app.state.unapproved_devices()]
+
+
+async def test_approval_survives_next_cycle() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 30)) as pilot:
+        await pilot.pause()
+        await app._cycle()
+        await pilot.pause()
+        ip = app.state.devices[0]["ip"]
+        app._approve_device(ip)
+        await app._cycle()
+        await pilot.pause()
+        approved = {d["ip"]: d.get("approved") for d in app.state.devices}
+        assert approved[ip] is True

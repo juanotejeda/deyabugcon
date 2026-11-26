@@ -64,11 +64,16 @@ class StatusPanel(Vertical):
 
         active_alerts = [a for a in state.alerts if a.get("active")]
         spend = state.spend
+        unapproved = state.unapproved_devices()
         lines = [
             table,
             Text(
                 f"equipos: {len(state.devices)} · alertas activas: {len(active_alerts)}",
                 style=DIM,
+            ),
+            Text(
+                f"sin aprobar: {len(unapproved)} (tecla a)" if unapproved else "sin aprobar: 0",
+                style=WARN if unapproved else DIM,
             ),
             Text(
                 f"tokens: {spend.get('prompt_tokens', 0)} prompt · "

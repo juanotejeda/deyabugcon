@@ -54,6 +54,36 @@ class ConfirmScreen(ModalScreen):
         self.dismiss()
 
 
+class ApproveScreen(ModalScreen):
+    """Aprueba equipos nuevos detectados en la red."""
+
+    BINDINGS = [Binding("escape", "dismiss", "Cerrar")]
+
+    def __init__(self, devices: list, on_approve=None) -> None:
+        super().__init__()
+        self.devices = devices
+        self.on_approve = on_approve
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="approve-dialog"):
+            yield Static("Equipos nuevos sin aprobar")
+            if not self.devices:
+                yield Static("No hay equipos pendientes.")
+            for device in self.devices:
+                ip = device.get("ip", "?")
+                mac = device.get("mac") or "MAC desconocida"
+                yield Button(f"Aprobar {ip} ({mac})", id=f"approve-{ip}")
+            yield Button("Cerrar", id="approve-close")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        button_id = event.button.id or ""
+        if button_id.startswith("approve-"):
+            ip = button_id.removeprefix("approve-")
+            if self.on_approve is not None:
+                self.on_approve(ip)
+        self.dismiss()
+
+
 class OnboardingScreen(ModalScreen):
     """Primer arranque: 30 segundos para dejar la mascota lista."""
 

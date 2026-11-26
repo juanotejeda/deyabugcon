@@ -49,6 +49,24 @@ class PetState:
         self.energy = clamp(self.energy - decay_per_hour * elapsed_h)
         self.last_seen = now
 
+    def eat(self, amount: float = 1.0) -> None:
+        """Consumir paquetes: cada servicio escaneado le quita un poco de hambre."""
+        self.hunger = clamp(self.hunger - amount)
+
+    def unapproved_devices(self) -> list[dict[str, Any]]:
+        """Equipos nuevos que todavía no fueron aprobados por el usuario."""
+        return [d for d in self.devices if not d.get("approved", True)]
+
+    def approve_device(self, ip: str) -> bool:
+        """Aprueba un equipo nuevo. Devuelve True si cambió algo."""
+        for device in self.devices:
+            if device.get("ip") == ip:
+                if device.get("approved", True):
+                    return False
+                device["approved"] = True
+                return True
+        return False
+
     def feed(self, amount: float = 20.0) -> None:
         self.hunger = clamp(self.hunger + amount)
 

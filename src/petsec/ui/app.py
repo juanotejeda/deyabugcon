@@ -20,7 +20,7 @@ from petsec.pet.moods import NetSummary, derive_mood, mood_text
 from petsec.pet.state import PetState
 from petsec.store import audit
 from petsec.store.jsonstore import default_state_path
-from petsec.ui.screens import ConfirmScreen, HistoryScreen, OnboardingScreen
+from petsec.ui.screens import ApproveScreen, ConfirmScreen, HistoryScreen, OnboardingScreen
 from petsec.ui.theme import APP_CSS, DIM
 from petsec.ui.widgets.chat import ChatPanel
 from petsec.ui.widgets.panels import LogPanel, StatusPanel
@@ -66,6 +66,7 @@ class PetSecApp(App):
         ("d", "refresh", "Refrescar"),
         ("l", "history", "Historial"),
         ("x", "clear_alerts", "Limpiar alertas"),
+        ("a", "approve", "Aprobar equipos"),
     ]
 
     def __init__(
@@ -165,7 +166,10 @@ class PetSecApp(App):
         now = time.time()
         known = {d.get("ip") for d in self.state.devices}
         if result.devices:
+            approved = {d.get("ip"): d.get("approved", True) for d in self.state.devices}
             self.state.devices = [_device_entry(d, now) for d in result.devices]
+            for device in self.state.devices:
+                device["approved"] = approved.get(device["ip"], False)
         if result.services:
             self.state.services = list(result.services)
         for event in result.events:
@@ -190,6 +194,7 @@ class PetSecApp(App):
         self._award_xp(result, known)
         self._unlock_achievements()
         await self._explain(result)
+        self.state.eat(0.5 * len(result.services))
         self.state.spend = self.brain.budget.to_dict()
         for name in self.state.config.get("dns_names", []):
             resolutions = await dns_mod.resolve(name)
@@ -225,6 +230,7 @@ class PetSecApp(App):
             down_services=sum(1 for e in result.events if e.get("kind") == "service_down"),
             new_devices=sum(1 for e in result.events if e.get("kind") == "new_device"),
             first_run=first_run,
+            unapproved=len(self.state.unapproved_devices()),
         )
         self.state.mood = derive_mood(self.state, summary)
         self.log_event(
@@ -275,6 +281,18 @@ class PetSecApp(App):
         self._interval = interval
         self.log_event(f"Listo: {name} va a vigilar la red cada {interval:.0f}s.")
         audit.record({"kind": "onboarding", "name": name, "interval": interval}, demo=self.demo)
+
+    def action_approve(self) -> None:
+        """Muestra los equipos nuevos pendientes de aprobación."""
+        pending = self.state.unapproved_devices()
+        self.push_screen(ApproveScreen(pending, on_approve=self._approve_device))
+
+    def _approve_device(self, ip: str) -> None:
+        if self.state.approve_device(ip):
+            self.state.save()
+            audit.record({"kind": "device_approved", "ip": ip}, demo=self.demo)
+            self.log_event(f"Equipo aprobado: {ip}")
+            self._refresh_ui()
 
     def action_clear_alerts(self) -> None:
         """Descarta las alertas activas (pide confirmación)."""
