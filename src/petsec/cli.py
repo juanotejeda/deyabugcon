@@ -31,9 +31,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"petsec {__version__}")
     parser.add_argument("--demo", action="store_true", help="usar la red ficticia del modo demo")
     parser.add_argument("--state", type=Path, default=None, help="ruta del archivo de estado")
+    parser.add_argument(
+        "--no-ai", action="store_true", help="no consultar al cerebro IA (ahorra tokens)"
+    )
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser("scan", help="escaneo puntual de la red")
+    scan_parser = sub.add_parser("scan", help="escaneo puntual de la red")
+    scan_parser.add_argument(
+        "--no-ai",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="no consultar al cerebro IA (ahorra tokens)",
+    )
     sub.add_parser("status", help="estado de la mascota")
     talk = sub.add_parser("talk", help="preguntarle al cerebro IA")
     talk.add_argument("question", nargs="+", help="pregunta en lenguaje natural")
@@ -41,6 +50,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("demo", help="modo demo con red ficticia")
     sub.add_parser("history", help="últimos eventos registrados")
     sub.add_parser("report", help="reporte ejecutivo generado por la IA")
+    changes = sub.add_parser("changes", help="qué cambió en la red desde el último escaneo")
+    changes.add_argument("--no-ai", action="store_true", help="no consultar al cerebro IA")
     inspect = sub.add_parser("inspect", help="diagnóstico de un host: ping, traceroute, puertos")
     inspect.add_argument("host", help="IP o nombre del host a diagnosticar")
     inspect.add_argument("--ports", default=None, help="puertos a probar (ej 22,80,443)")
@@ -88,6 +99,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
             print("\nEventos:")
             for event in result.events:
                 print(f"  [{event.get('severity', 'info')}] {event.get('kind')}: {event}")
+        known_approved = {d.get("ip"): d.get("approved", True) for d in state.devices}
         state.devices = [
             {
                 "ip": d.ip,
@@ -95,6 +107,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 "hostname": d.hostname,
                 "first_seen": d.first_seen,
                 "last_seen": d.last_seen,
+                "is_local": d.is_local,
+                "approved": known_approved.get(d.ip, False),
             }
             for d in result.devices
         ]
@@ -121,7 +135,85 @@ def cmd_scan(args: argparse.Namespace) -> int:
             print(xp_mod.evolution_message(old_form, new_form))
         state.save()
 
+        # El análisis del cerebro: qué cambió y si hay que mirar algo.
+        if result.events and not args.no_ai:
+            brain = Brain(budget=Budget(state.spend))
+            if brain.available:
+                analysis = await brain.analyze_cycle(
+                    _diff_text(result.events),
+                    result.events,
+                    context=snapshot_context(state),
+                )
+                if analysis:
+                    print("\nCerebro:")
+                    print(analysis)
+                    state.spend = brain.budget.to_dict()
+                    state.save()
+
     asyncio.run(run())
+    return 0
+
+
+def _event_line(event: dict) -> str:
+    """Una línea legible para un evento."""
+    kind = event.get("kind", "?")
+    target = event.get("host") or event.get("ip") or event.get("name") or ""
+    port = event.get("port")
+    if port:
+        target = f"{target}:{port}"
+    extra = ""
+    if kind == "new_device" and event.get("mac"):
+        extra = f" ({event['mac']})"
+    if kind == "cert_expiring":
+        extra = f" (vence en {event.get('days_left')} días)"
+    if kind == "dns_changed":
+        extra = f" ({event.get('change', '')})"
+    return f"{kind:<16} {target}{extra}".rstrip()
+
+
+def _diff_text(events: list[dict]) -> str:
+    """Resumen legible de los eventos del ciclo."""
+    if not events:
+        return "(sin cambios)"
+    counts: dict[str, int] = {}
+    for event in events:
+        kind = str(event.get("kind", "?"))
+        counts[kind] = counts.get(kind, 0) + 1
+    return ", ".join(f"{kind}×{count}" for kind, count in sorted(counts.items()))
+
+
+def cmd_changes(args: argparse.Namespace) -> int:
+    """Qué cambió en la red desde el último escaneo, con análisis del cerebro."""
+    demo = args.demo or args.command == "demo"
+    state = _load_state(args.state, demo=demo)
+    events = [e for e in audit.recent(40, demo=demo)][::-1]
+    if not events:
+        print("Todavía no hay eventos registrados. Corré `petsec scan` primero.")
+        return 0
+    kinds: dict[str, int] = {}
+    for event in events:
+        kind = str(event.get("kind", "?"))
+        kinds[kind] = kinds.get(kind, 0) + 1
+    print("Cambios registrados:")
+    for kind, count in sorted(kinds.items(), key=lambda item: -item[1]):
+        print(f"  {kind:<16} {count}")
+    print("\nDetalle:")
+    for event in events[-12:]:
+        print(f"  [{event.get('severity', 'info'):<8}] {_event_line(event)}")
+    if args.no_ai:
+        return 0
+    brain = Brain(budget=Budget(state.spend))
+    if not brain.available:
+        print("\n(cerebro IA no disponible: sin análisis)")
+        return 0
+    analysis = asyncio.run(
+        brain.analyze_cycle(_diff_text(events), events, context=snapshot_context(state))
+    )
+    if analysis:
+        print("\nCerebro:")
+        print(analysis)
+        state.spend = brain.budget.to_dict()
+        state.save(args.state or default_state_path(demo=demo))
     return 0
 
 
@@ -253,6 +345,7 @@ def run(argv: list[str] | None = None) -> int:
         "config": cmd_config,
         "history": cmd_history,
         "inspect": cmd_inspect,
+        "changes": cmd_changes,
         "report": cmd_report,
         "demo": cmd_tui,
         "tui": cmd_tui,

@@ -313,6 +313,10 @@ PetSec solo **observa y explica**.
 - **El inventario inicial no genera alertas activas**: los eventos de severidad `info`
   quedan en el historial y en la auditoría, pero no cuentan como alarma (si no, una
   red sana mostraba "13 alertas activas" en el panel).
+- **El análisis del ciclo es lo que hace útil al producto**: `Brain.analyze_cycle`
+  resume en 3 líneas qué cambió; se muestra en el chat de la TUI, en `petsec scan` y en
+  `petsec changes`. Los equipos nuevos se anuncian en el chat con su MAC y la acción a
+  seguir (`a` para aprobar).
 - **La máquina donde corre PetSec no es un vecino**: `discover()` la marca con
   `is_local` (y su hostname/MAC reales), no genera alerta de "equipo nuevo" y la TUI
   muestra la línea `red local: IP/CIDR · interfaz`. Si no hay ruta por defecto, el

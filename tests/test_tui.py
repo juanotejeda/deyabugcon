@@ -33,6 +33,9 @@ class FakeBrain:
     async def explain_events(self, events, context=""):
         return "explicación de prueba"
 
+    async def analyze_cycle(self, diff_text, events, context=""):
+        return "análisis del ciclo de prueba"
+
     async def chat(self, question, context=""):
         return "respuesta de prueba"
 

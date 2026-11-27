@@ -37,6 +37,17 @@ from petsec.ui.widgets.pet import PetPanel
 DEFAULT_INTERVAL = 60.0
 
 
+def _cycle_diff_text(events: list[dict]) -> str:
+    """Resumen legible de los eventos del ciclo para el cerebro."""
+    if not events:
+        return "(sin cambios)"
+    counts: dict[str, int] = {}
+    for event in events:
+        kind = str(event.get("kind", "?"))
+        counts[kind] = counts.get(kind, 0) + 1
+    return ", ".join(f"{kind}×{count}" for kind, count in sorted(counts.items()))
+
+
 def _device_entry(device, now: float) -> dict:
     """Normaliza un equipo (Device o dict) al formato del estado."""
     if isinstance(device, dict):
@@ -104,6 +115,7 @@ class PetSecApp(App):
         self._ports = parse_ports(os.environ.get("PETSEC_PORTS"))
         self._local: dict[str, str | None] = {}
         self._sweep = None
+        self._last_events: list[dict] = []
 
     # -- layout ----------------------------------------------------------
     def compose(self) -> ComposeResult:
@@ -182,6 +194,7 @@ class PetSecApp(App):
         now = time.time()
         self._local = result.local or {}
         self._sweep = result.sweep
+        self._last_events = list(result.events)
         if result.sweep.scanned:
             self.log_event(f"Barrido ICMP: {result.sweep.summary}.")
         known = {d.get("ip") for d in self.state.devices}
@@ -295,18 +308,29 @@ class PetSecApp(App):
             audit.record({"kind": "evolution", "from": old_form, "to": new_form}, demo=self.demo)
 
     async def _explain(self, result: watch_mod.CycleResult) -> None:
+        """El cerebro analiza el ciclo: qué cambió y si hay que mirar algo."""
+        chat = self.query_one(ChatPanel)
+        for event in result.events:
+            if event.get("kind") == "new_device":
+                mac = event.get("mac") or "MAC desconocida"
+                chat.show_system(
+                    f"Nuevo equipo detectado: {event.get('ip')} ({mac}) — sin aprobar (tecla a)"
+                )
         if not result.events or not self.brain.available:
             return
         context = self._context_snapshot()
         try:
-            text = await self.brain.explain_events(result.events, context=context)
+            text = await self.brain.analyze_cycle(
+                _cycle_diff_text(result.events), result.events, context=context
+            )
         except Exception as exc:  # noqa: BLE001 - la IA nunca debe cortar el ciclo
             self.log_event(f"El cerebro falló: {type(exc).__name__}", "medium")
             return
         if not text:
-            self.log_event("El cerebro no pudo explicar los eventos (sigo vigilando).", "medium")
+            self.log_event("El cerebro no pudo analizar el ciclo (sigo vigilando).", "medium")
             return
         self.log_event(f"Cerebro: {text}")
+        chat.show_bot(text)
         for alert in self.state.alerts[-len(result.events) :]:
             alert["explanation"] = text
         self.state.xp += xp_mod.XP_REWARDS["explanation"]
@@ -452,9 +476,15 @@ class PetSecApp(App):
             bar = self.query_one("#status-bar", Static)
             missing, total = xp_mod.xp_to_next_level(self.state.xp)
             spend = self.brain.budget
+            cambios = len(self._last_events)
+            nuevos = sum(1 for e in self._last_events if e.get("kind") == "new_device")
+            barra_cambios = f" · cambios {cambios}"
+            if nuevos:
+                barra_cambios += f" (+{nuevos} nuevos)"
             bar.update(
                 f"{self.state.name} · nivel {self.state.level} · {self.state.xp} XP "
-                f"(faltan {missing}/{total}) · {self.state.mood} · {self.brain.status} · "
+                f"(faltan {missing}/{total}) · {self.state.mood}{barra_cambios} · "
+                f"{self.brain.status} · "
                 f"tokens {spend.prompt_tokens}p {spend.completion_tokens}c "
                 f"{spend.reasoning_tokens}r"
             )
