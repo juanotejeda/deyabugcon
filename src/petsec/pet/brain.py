@@ -222,6 +222,22 @@ class Brain:
         ]
         return await self._complete(messages, max_tokens=MIN_TOKENS)
 
+    async def diagnose_host(self, host: str, summary: str, context: str = "") -> str:
+        """Interpreta el diagnóstico de un host (ping, traceroute, puertos)."""
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": self._context_message(context)},
+            {
+                "role": "user",
+                "content": (
+                    f"Diagnóstico del host {host}:\n{summary}\n\n"
+                    "Explicá en 3 líneas qué muestra este diagnóstico, si hay algo "
+                    "que miraría y qué acción concreta seguiría."
+                ),
+            },
+        ]
+        return await self._complete(messages, max_tokens=MIN_TOKENS)
+
     async def explain_events(self, events: list[dict[str, Any]], context: str = "") -> str:
         """Explica un conjunto de eventos (un texto)."""
         if not events:

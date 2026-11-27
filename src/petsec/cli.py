@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from petsec import __version__
+from petsec.net import diagnose
 from petsec.net import watch as watch_mod
 from petsec.net.ports import parse_ports
 from petsec.pet import xp as xp_mod
@@ -40,6 +41,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("demo", help="modo demo con red ficticia")
     sub.add_parser("history", help="últimos eventos registrados")
     sub.add_parser("report", help="reporte ejecutivo generado por la IA")
+    inspect = sub.add_parser("inspect", help="diagnóstico de un host: ping, traceroute, puertos")
+    inspect.add_argument("host", help="IP o nombre del host a diagnosticar")
+    inspect.add_argument("--ports", default=None, help="puertos a probar (ej 22,80,443)")
+    inspect.add_argument("--hops", type=int, default=8, help="saltos máximos del traceroute")
+    inspect.add_argument("--no-ai", action="store_true", help="no consultar al cerebro IA")
     return parser
 
 
@@ -64,9 +70,16 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 "No encontré equipos en la red local. "
                 "¿Estás conectado al mismo Wi-Fi? (probá `petsec demo` para ver la demo)."
             )
-        print(f"Equipos descubiertos: {len(result.devices)}")
+        local = result.local or {}
+        if local.get("ip") and not demo:
+            print(f"Esta máquina: {local.get('ip')} ({local.get('cidr')}) en {local.get('dev')}")
+        if result.sweep.scanned:
+            print(f"Barrido ICMP: {result.sweep.summary} en {result.sweep.scanned} IPs")
+        vecinos = [d for d in result.devices if not d.is_local]
+        print(f"Vecinos descubiertos: {len(vecinos)}")
         for device in result.devices:
-            print(f"  {device.ip:<16} {device.mac or '-':<18} {device.hostname or '-'}")
+            tag = " (esta máquina)" if device.is_local else ""
+            print(f"  {device.ip:<16} {device.mac or '-':<18} {device.hostname or '-'}{tag}")
         print(f"\nServicios abiertos: {len(result.services)}")
         for service in result.services:
             risk = f"  ⚠ {service['risk']}" if service.get("risk") else ""
@@ -194,6 +207,32 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0 if report else 1
 
 
+def cmd_inspect(args: argparse.Namespace) -> int:
+    """Diagnóstico de un host: ping con latencia, traceroute, DNS inverso y puertos."""
+    host = args.host
+    ports = parse_ports(args.ports) if args.ports else []
+    report = asyncio.run(
+        diagnose.inspect(host, ports=ports, max_hops=max(0, min(int(args.hops), 20)))
+    )
+    summary = "\n".join(diagnose.report_lines(report))
+    print(f"Diagnóstico de {host}")
+    print(summary)
+
+    if args.no_ai:
+        return 0
+    state = _load_state(args.state, demo=args.demo)
+    brain = Brain(budget=Budget(state.spend))
+    if not brain.available:
+        print("\n(cerebro IA no disponible: sin análisis, el diagnóstico es el de arriba)")
+        return 0
+    answer = asyncio.run(brain.diagnose_host(host, summary, context=snapshot_context(state)))
+    if answer:
+        print(f"\nCerebro: {answer}")
+        state.spend = brain.budget.to_dict()
+        state.save(args.state or default_state_path(demo=args.demo))
+    return 0
+
+
 def cmd_tui(args: argparse.Namespace) -> int:
     from petsec.ui.app import PetSecApp
 
@@ -213,6 +252,7 @@ def run(argv: list[str] | None = None) -> int:
         "talk": cmd_talk,
         "config": cmd_config,
         "history": cmd_history,
+        "inspect": cmd_inspect,
         "report": cmd_report,
         "demo": cmd_tui,
         "tui": cmd_tui,

@@ -40,6 +40,7 @@ src/petsec/
     services.py      # banner grabbing + fingerprint por puerto
     tls.py           # certificados: emisor, expiración, cadena
     dns.py           # resoluciones y vigilancia DNS
+    diagnose.py      # diagnóstico de host: ping, traceroute, DNS inverso, puertos
     watch.py         # ciclo autónomo: chequeos programados y alertas
   ui/
     app.py           # App Textual: layout, pantallas, bindings
@@ -136,11 +137,23 @@ Dataclass `PetState` con: `name`, `mood` (`happy|ok|worried|sick|asleep`),
   `subject`, `issuer`, `not_before`, `not_after`, `days_left`, `self_signed`.
 - Alerta si `days_left < 14`.
 
-### 3.9 `net/dns.py`
+### 3.9 `net/diagnose.py`
+Diagnóstico de un host concreto (todo local, sin root):
+- `ping_stats(host, count=3) -> PingStats`: paquetes enviados/recibidos, min/avg/max y
+  pérdida. Parser puro `parse_ping_output`.
+- `traceroute(host, max_hops=8) -> list[Hop]`: camino con `traceroute -n`. Se prueba
+  primero en modo ICMP (`-I`), que es el que responde en routers domésticos; si no
+  devuelve IPs se reintenta en UDP. Parser puro `parse_traceroute`.
+- `reverse_dns(ip) -> str | None`: PTR con `dig +short -x`.
+- `inspect(host, ports) -> HostReport` y `report_lines(report)`: todo junto.
+- CLI: `petsec inspect <host> [--ports 22,80,443] [--hops N] [--no-ai]`, que suma el
+  análisis del cerebro (`Brain.diagnose_host`).
+
+### 3.10 `net/dns.py`
 - `async def resolve(name) -> list[str]` con `dns.asyncresolver`.
 - `async def watch_resolution(name, previous, timeout)` → evento `dns_changed`.
 
-### 3.10 `net/watch.py`
+### 3.11 `net/watch.py`
 - Ciclo autónomo: `async def run_cycle(state, brain, interval=60)` en loop.
 - Cada ciclo: descubre, escanea puertos, chequea TLS/DNS, **compara contra el snapshot
   previo** y emite eventos: `service_down`, `service_up`, `new_device`, `cert_expiring`,
@@ -148,7 +161,7 @@ Dataclass `PetState` con: `name`, `mood` (`happy|ok|worried|sick|asleep`),
 - **Solo llama a la IA si hubo cambios** (o si el chat lo pide). Nunca en el hot path
   de red: una caída del proxy no puede detener el monitoreo.
 
-### 3.11 `pet/brain.py` — el cerebro
+### 3.12 `pet/brain.py` — el cerebro
 Cliente OpenAI-compatible:
 - `base_url` = `PETSEC_AI_BASE_URL` (default `https://llm.retoia.app/v1`),
   `model` = `PETSEC_AI_MODEL` (default `retoia-auto`),
@@ -171,7 +184,7 @@ Cliente OpenAI-compatible:
   - `async def chat(question: str, context: str) -> str` — respuesta conversacional.
   - `async def daily_report() -> str` — reporte ejecutivo.
 
-### 3.12 `pet/posture.py`
+### 3.13 `pet/posture.py`
 - `assess(services, devices, alerts) -> Posture` con `score` (0-100), `grade` y `findings`.
 - Función pura y determinista (sin I/O) para poder testearla y mandarla al cerebro.
 - Penalizaciones: servicio con riesgo conocido (8, tope 24), equipo sin aprobar
@@ -181,11 +194,11 @@ Cliente OpenAI-compatible:
 - La postura se incluye en el **snapshot** que ve la IA, así el reporte diario
   puede abrir con el número.
 
-### 3.13 `store/audit.py`
+### 3.14 `store/audit.py`
 - Log de eventos append-only: JSONL en `$XDG_STATE_HOME/petsec/audit.jsonl`.
 - `record(event)`, `recent(n)`, `query(kind=None, since=None)`.
 
-### 3.14 `ui/app.py`
+### 3.15 `ui/app.py`
 - Layout de 3 paneles: **mascota** (izq), **log/alertas** (centro), **estado + red** (der).
 - Barra de estado con: nivel/XP, tokens gastados, estado del proxy IA.
 - Pantallas: `home` (dashboard), `devices`, `chat`, `history` (log), `help`.
@@ -194,13 +207,13 @@ Cliente OpenAI-compatible:
 - Todo trabajo de red corre con `@work` (Textual workers) para no bloquear la UI.
 - Errores de red/proxy → mensajes amigables en un panel, nunca traceback en pantalla.
 
-### 3.15 `cli.py`
+### 3.16 `cli.py`
 Comandos: `scan` (un escaneo puntual, salida legible), `status` (estado+mascota),
 `talk "<pregunta>"` (una pregunta al cerebro, imprime respuesta),
 `config` (ver/editar config), `demo` (modo demo con semilla ficticia),
 `version`. Default sin subcomando = abrir la TUI.
 
-### 3.16 `ui/theme.py` + sprites
+### 3.17 `ui/theme.py` + sprites
 - Tema "de lujo": paleta propia (fondo oscuro, acentos), variables CSS de Textual.
 - Sprites **ASCII puro** (no depender de Nerd Font del venue). 4 formas × estados de
   ánimo; animación por frames con `set_interval`.
@@ -300,5 +313,11 @@ PetSec solo **observa y explica**.
 - **El inventario inicial no genera alertas activas**: los eventos de severidad `info`
   quedan en el historial y en la auditoría, pero no cuentan como alarma (si no, una
   red sana mostraba "13 alertas activas" en el panel).
+- **La máquina donde corre PetSec no es un vecino**: `discover()` la marca con
+  `is_local` (y su hostname/MAC reales), no genera alerta de "equipo nuevo" y la TUI
+  muestra la línea `red local: IP/CIDR · interfaz`. Si no hay ruta por defecto, el
+  escaneo cae a la primera interfaz IPv4 privada que esté arriba.
+- **El barrido ICMP es visible**: `SweepStats` cuenta IPs sondeadas y respondedoras;
+  la CLI y la TUI lo muestran ("barrido ICMP: 9/254 IPs respondieron al ping").
 - **La postura de seguridad se calcula sobre el estado real**: función pura en
   `pet/posture.py`, sin I/O, para poder testearla y mandarla al cerebro.

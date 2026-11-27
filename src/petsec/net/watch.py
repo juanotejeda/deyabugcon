@@ -13,7 +13,7 @@ from typing import Any
 
 from petsec.net import demo as demo_seed
 from petsec.net import dns as dns_mod
-from petsec.net.discover import Device, discover
+from petsec.net.discover import Device, SweepStats, discover, local_info
 from petsec.net.ports import OPEN, TOP_PORTS, scan_many
 from petsec.net.services import fingerprint, grab_banner, risk_note
 from petsec.net.tls import inspect_cert
@@ -28,6 +28,10 @@ class CycleResult:
     events: list[dict[str, Any]] = field(default_factory=list)
     changed: bool = False
     scanned_at: float = field(default_factory=time.time)
+    #: Resultado visible del barrido ICMP ("9/254 IPs respondieron al ping").
+    sweep: SweepStats = field(default_factory=SweepStats)
+    #: Datos de la máquina donde corre PetSec.
+    local: dict[str, str | None] = field(default_factory=dict)
 
 
 def _service_key(service: dict[str, Any]) -> str:
@@ -41,13 +45,14 @@ async def scan_network(
     concurrency: int = 64,
     timeout: float = 1.5,
     with_banner: bool = True,
+    stats: SweepStats | None = None,
 ) -> tuple[list[Device], list[dict[str, Any]]]:
     """Descubre equipos y escanea sus puertos. En modo demo no toca la red real."""
     ports = list(ports or TOP_PORTS)
     if demo:
         return demo_seed.fake_network()
 
-    devices = await discover(subnet=subnet, timeout=1.0, concurrency=concurrency)
+    devices = await discover(subnet=subnet, timeout=1.0, concurrency=concurrency, stats=stats)
     if not devices:
         return [], []
     hosts = [d.ip for d in devices]
@@ -90,6 +95,9 @@ def diff(
 
     first_discovery = not known_ips
     for device in devices:
+        if device.is_local:
+            # La máquina donde corre PetSec no es un vecino nuevo.
+            continue
         if device.ip not in known_ips:
             events.append(
                 {
@@ -205,8 +213,9 @@ async def run_cycle(
     known_dns: dict[str, list[str]] | None = None,
 ) -> CycleResult:
     """Ejecuta un ciclo completo y devuelve dispositivos, servicios y eventos."""
+    stats = SweepStats()
     devices, services = await scan_network(
-        subnet=subnet, ports=ports, demo=demo, concurrency=concurrency
+        subnet=subnet, ports=ports, demo=demo, concurrency=concurrency, stats=stats
     )
     events = diff(known_devices or [], devices, known_services or [], services)
     if not demo:
@@ -215,7 +224,14 @@ async def run_cycle(
     if demo and not known_devices:
         # El guion del modo demo dispara sus eventos en el primer ciclo.
         events += demo_seed.scripted_events(0.0)
-    return CycleResult(devices=devices, services=services, events=events, changed=bool(events))
+    return CycleResult(
+        devices=devices,
+        services=services,
+        events=events,
+        changed=bool(events),
+        sweep=stats,
+        local=local_info(),
+    )
 
 
 async def run_forever(

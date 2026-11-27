@@ -83,7 +83,7 @@ def test_cli_end_to_end_demo(tmp_path: Path, capsys) -> None:
     state = tmp_path / "state.json"
     assert run(["--demo", "--state", str(state), "scan"]) == 0
     out = capsys.readouterr().out
-    assert "Equipos descubiertos: 5" in out
+    assert "Vecinos descubiertos: 5" in out
 
     assert run(["--demo", "--state", str(state), "status"]) == 0
     out = capsys.readouterr().out

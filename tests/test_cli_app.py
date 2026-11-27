@@ -20,7 +20,7 @@ def test_cli_scan_in_demo_mode(tmp_path: Path, capsys) -> None:
     state = tmp_path / "state.json"
     assert run(["--demo", "--state", str(state), "scan"]) == 0
     out = capsys.readouterr().out
-    assert "Equipos descubiertos" in out
+    assert "Vecinos descubiertos" in out
     assert json.loads(state.read_text(encoding="utf-8"))["devices"]
 
 

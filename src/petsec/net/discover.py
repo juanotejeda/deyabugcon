@@ -10,6 +10,7 @@ import asyncio
 import ipaddress
 import re
 import shutil
+import socket
 import subprocess
 from dataclasses import dataclass, field
 from typing import Any
@@ -35,6 +36,8 @@ class Device:
     is_new: bool = False
     vendor: str | None = None
     tags: list[str] = field(default_factory=list)
+    #: True si es la máquina donde corre PetSec (no es un vecino).
+    is_local: bool = False
 
 
 def _run(cmd: list[str], timeout: float = 3.0) -> str:
@@ -67,6 +70,49 @@ def interface_cidr(dev: str | None = None) -> str | None:
         parts = line.split()
         if len(parts) >= 3 and "/" in parts[2]:
             return parts[2]
+    return None
+
+
+def local_info(dev: str | None = None) -> dict[str, str | None]:
+    """Datos de la máquina local: interfaz, IP y CIDR.
+
+    Si no hay ruta por defecto (redes sin gateway) se cae a la primera interfaz
+    IPv4 privada que esté arriba: si no, el escaneo se quedaría sin rango.
+    """
+    dev = dev or default_interface()
+    if not dev:
+        dev = _first_private_interface()
+    if not dev:
+        return {"dev": None, "ip": None, "cidr": None}
+    cidr = interface_cidr(dev)
+    ip = cidr.split("/")[0] if cidr else None
+    return {"dev": dev, "ip": ip, "cidr": cidr}
+
+
+def _first_private_interface() -> str | None:
+    """Primera interfaz IPv4 privada y activa (fallback sin ruta por defecto)."""
+    private = (
+        ipaddress.ip_network("10.0.0.0/8"),
+        ipaddress.ip_network("172.16.0.0/12"),
+        ipaddress.ip_network("192.168.0.0/16"),
+    )
+    skip = ("lo", "docker", "veth", "br-", "virbr", "tun", "tap", "cni", "flannel", "zt")
+    out = _run(["ip", "-br", "-4", "addr", "show"])
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) < 3 or "/" not in parts[2]:
+            continue
+        name = parts[0]
+        if name == "lo" or name.startswith(skip):
+            continue
+        if "UP" not in line:
+            continue
+        try:
+            net = ipaddress.ip_network(parts[2], strict=False)
+        except ValueError:
+            continue
+        if any(net.subnet_of(block) for block in private):
+            return name
     return None
 
 
@@ -149,24 +195,41 @@ def read_neighbors() -> list[NeighEntry]:
     return parse_ip_neigh(_run(["ip", "neigh", "show"]))
 
 
+@dataclass
+class SweepStats:
+    """Resultado visible del barrido ICMP."""
+
+    scanned: int = 0
+    responders: int = 0
+
+    @property
+    def summary(self) -> str:
+        return f"{self.responders}/{self.scanned} IPs respondieron al ping"
+
+
 async def discover(
     subnet: str | None = None,
     timeout: float = 1.0,
     ping: bool = True,
     concurrency: int = 64,
+    stats: SweepStats | None = None,
 ) -> list[Device]:
     """Descubre equipos de la LAN: ping sweep + tabla de vecinos."""
-    cidr = subnet or interface_cidr()
+    local = local_info()
+    cidr = subnet or local.get("cidr")
     devices: dict[str, Device] = {}
+    stats = stats if stats is not None else SweepStats()
 
     if cidr:
         hosts = subnet_hosts(cidr)
+        stats.scanned = len(hosts)
         if ping and hosts:
             sem = asyncio.Semaphore(concurrency)
 
             async def worker(host: str) -> None:
                 async with sem:
                     if await ping_host(host, timeout=timeout):
+                        stats.responders += 1
                         devices[host] = Device(ip=host, state="up")
 
             await asyncio.gather(*(worker(h) for h in hosts))
@@ -184,7 +247,26 @@ async def discover(
         if entry.state:
             device.state = entry.state.lower()
 
+    local_ip = local.get("ip")
+    if local_ip and local_ip in devices:
+        devices[local_ip].is_local = True
+        devices[local_ip].hostname = socket.gethostname()
+        devices[local_ip].mac = devices[local_ip].mac or _local_mac(local.get("dev"))
+
     return sorted(devices.values(), key=lambda d: ipaddress.ip_address(d.ip))
+
+
+def _local_mac(dev: str | None = None) -> str | None:
+    """MAC de la interfaz local (si se puede leer)."""
+    cmd = ["ip", "-br", "link", "show"]
+    if dev:
+        cmd = [*cmd, "dev", dev]
+    out = _run(cmd)
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and re.fullmatch(r"[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}", parts[2]):
+            return parts[2]
+    return None
 
 
 def device_to_dict(device: Device, now: float) -> dict[str, Any]:
@@ -194,6 +276,7 @@ def device_to_dict(device: Device, now: float) -> dict[str, Any]:
         "hostname": device.hostname,
         "vendor": device.vendor,
         "state": device.state,
+        "is_local": device.is_local,
         "first_seen": device.first_seen or now,
         "last_seen": now,
     }

@@ -93,6 +93,8 @@ class PetSecApp(App):
         self._demo_elapsed = 0.0
         self._demo_fired: set[str] = set()
         self._ports = parse_ports(os.environ.get("PETSEC_PORTS"))
+        self._local: dict[str, str | None] = {}
+        self._sweep = None
 
     # -- layout ----------------------------------------------------------
     def compose(self) -> ComposeResult:
@@ -169,6 +171,10 @@ class PetSecApp(App):
 
     async def _apply(self, result: watch_mod.CycleResult) -> None:
         now = time.time()
+        self._local = result.local or {}
+        self._sweep = result.sweep
+        if result.sweep.scanned:
+            self.log_event(f"Barrido ICMP: {result.sweep.summary}.")
         known = {d.get("ip") for d in self.state.devices}
         if result.devices:
             approved = {d.get("ip"): d.get("approved", True) for d in self.state.devices}
@@ -428,7 +434,12 @@ class PetSecApp(App):
     def _refresh_ui(self) -> None:
         try:
             self.query_one(PetPanel).refresh_state(self.state)
-            self.query_one(StatusPanel).refresh_state(self.state, ai_status=self.brain.status)
+            self.query_one(StatusPanel).refresh_state(
+                self.state,
+                ai_status=self.brain.status,
+                local=self._local,
+                sweep=self._sweep,
+            )
             bar = self.query_one("#status-bar", Static)
             missing, total = xp_mod.xp_to_next_level(self.state.xp)
             spend = self.brain.budget

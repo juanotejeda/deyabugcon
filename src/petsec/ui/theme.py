@@ -71,7 +71,7 @@ Horizontal {
 }
 
 #status-panel {
-    height: 13 !important;
+    height: 15 !important;
     border: round #334155;
 }
 

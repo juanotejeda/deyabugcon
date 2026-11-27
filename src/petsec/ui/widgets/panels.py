@@ -43,7 +43,13 @@ class StatusPanel(Vertical):
         yield Static("Estado de la red")
         yield Static("", id="status-body")
 
-    def refresh_state(self, state: PetState, ai_status: str = "") -> None:
+    def refresh_state(
+        self,
+        state: PetState,
+        ai_status: str = "",
+        local: dict[str, str | None] | None = None,
+        sweep: object | None = None,
+    ) -> None:
         self.state = state
         body = self.query_one("#status-body", Static)
         table = Table(box=None, expand=True)
@@ -68,6 +74,19 @@ class StatusPanel(Vertical):
         posture = assess(state.services, state.devices, state.alerts)
         lines = [
             table,
+        ]
+        if local and local.get("ip"):
+            lines.append(
+                Text(
+                    f"red local: {local.get('ip')} ({local.get('cidr')}) · {local.get('dev')}",
+                    style=DIM,
+                )
+            )
+        if sweep is not None and getattr(sweep, "scanned", 0):
+            lines.append(
+                Text(f"barrido ICMP: {sweep.summary}", style=DIM)  # type: ignore[attr-defined]
+            )
+        lines += [
             Text(
                 f"postura: {posture.score}/100 · {posture.grade}",
                 style=OK if posture.ok else (WARN if posture.score >= 60 else DANGER),

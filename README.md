@@ -48,7 +48,7 @@ Atajos: `s` escanear · `c` chat con la IA · `a` aprobar equipos · `e` reporte
 
 | Módulo | Qué resuelve |
 |---|---|
-| **Inventario LAN** | Descubre equipos (ping sweep + `ip neigh`), IP/MAC/hostname, y alerta de equipos nuevos. Sin root y sin scapy. |
+| **Inventario LAN** | Descubre equipos (ping sweep + `ip neigh`), IP/MAC/hostname, y alerta de equipos nuevos. Sin root y sin scapy. El barrido es visible: "9/254 IPs respondieron al ping". |
 | **Escaneo TCP** | Barrido concurrente con límite de conexiones, banner grabbing y fingerprint de servicio. |
 | **Riesgos conocidos** | Marca puertos expuestos (Telnet, SMB, Redis, MySQL…) con su nota de riesgo. |
 | **TLS** | Lee el certificado: emisor, expiración, self-signed y alerta a <14 días. |
@@ -57,6 +57,7 @@ Atajos: `s` escanear · `c` chat con la IA · `a` aprobar equipos · `e` reporte
 | **Cerebro IA** | Explica los eventos, responde en lenguaje natural **en streaming** y arma el reporte. Todo con el presupuesto de tokens (prompt/completion/reasoning) a la vista. |
 | **Mascota** | Empieza como **huevo** y evoluciona por etapas: huevo → huevo agrietado → cría → joven → **Centinela o Analista** → Guardián. XP, niveles, 11 logros y animación de eclosión. |
 | **Ramas** | La ruta se define por cómo usás la mascota: aprobar equipos → *Centinela*; chatear con el cerebro → *Analista*. Se congela en el nivel 7 y ambas convergen en *Guardián*. |
+| **Diagnóstico de host** | `petsec inspect <ip>`: ping con latencia y pérdida, **traceroute** con los saltos, DNS inverso, puertos abiertos y el análisis del cerebro. |
 | **Postura de seguridad** | Un puntaje 0–100 sobre lo que encontró: puertos con riesgo, equipos sin aprobar, certificados por vencer y servicios caídos. Sale en la TUI, en `petsec status` y abre el reporte de la IA. |
 | **Aprobación** | Los equipos nuevos quedan *sin aprobar* y la mascota se pone `worried` hasta que los aprobás (`a`). |
 
@@ -101,6 +102,7 @@ petsec status     # estado de la mascota y gasto de tokens
 petsec talk "¿qué cambió hoy en la red?"
 petsec report     # reporte ejecutivo generado por la IA
 petsec history    # últimos eventos registrados
+petsec inspect 192.168.1.1 --ports 22,80,443   # ping + traceroute + puertos + IA
 petsec config     # configuración y rutas efectivas
 petsec demo       # modo demo: red ficticia, no toca la LAN
 petsec --demo ... # mismo flag para cualquier comando
