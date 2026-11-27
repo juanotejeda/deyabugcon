@@ -3,7 +3,7 @@
 **Tamagotchi de seguridad de red con IA, en tu terminal.**
 
 [![release](https://img.shields.io/github/v/release/juanotejeda/deyabugcon?label=release)](https://github.com/juanotejeda/deyabugcon/releases)
-[![tests](https://img.shields.io/badge/tests-104%20verdes-22c55e)](https://github.com/juanotejeda/deyabugcon/actions)
+[![tests](https://img.shields.io/badge/tests-105%20verdes-22c55e)](https://github.com/juanotejeda/deyabugcon/actions)
 [![python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 
 PetSec adopta tu red local, la vigila de forma continua, reacciona a lo que
