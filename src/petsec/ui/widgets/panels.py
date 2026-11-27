@@ -8,6 +8,7 @@ from rich.text import Text
 from textual.containers import Vertical
 from textual.widgets import RichLog, Static
 
+from petsec.pet.posture import assess
 from petsec.pet.state import PetState
 from petsec.ui.theme import DANGER, DIM, OK, WARN, severity_style
 
@@ -64,8 +65,13 @@ class StatusPanel(Vertical):
 
         active_alerts = [a for a in state.alerts if a.get("active")]
         unapproved = state.unapproved_devices()
+        posture = assess(state.services, state.devices, state.alerts)
         lines = [
             table,
+            Text(
+                f"postura: {posture.score}/100 · {posture.grade}",
+                style=OK if posture.ok else (WARN if posture.score >= 60 else DANGER),
+            ),
             Text(
                 f"equipos: {len(state.devices)} · alertas activas: {len(active_alerts)}",
                 style=DIM,
@@ -75,6 +81,8 @@ class StatusPanel(Vertical):
                 style=WARN if unapproved else DIM,
             ),
         ]
+        for finding in posture.findings[:2]:
+            lines.append(Text(f"−{finding.penalty} {finding.label}", style=WARN))
         for alert in active_alerts[:3]:
             style = DANGER if alert.get("severity") == "critical" else WARN
             lines.append(

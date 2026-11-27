@@ -16,6 +16,7 @@ from petsec.pet import xp as xp_mod
 from petsec.pet.brain import Brain, Budget
 from petsec.pet.context import snapshot_context
 from petsec.pet.moods import NetSummary, derive_mood
+from petsec.pet.posture import assess, posture_lines
 from petsec.pet.state import PetState
 from petsec.store import audit
 from petsec.store.jsonstore import default_state_path
@@ -129,6 +130,9 @@ def cmd_status(args: argparse.Namespace) -> int:
         f"Analista {points.get('analyst', 0)}"
         + (f" · ruta: {xp_mod.form_title(state.path_choice)}" if state.path_choice else "")
     )
+    posture = assess(state.services, state.devices, state.alerts)
+    for line in posture_lines(posture):
+        print(line)
     spend = state.spend
     prompt = spend.get("prompt_tokens", 0)
     completion = spend.get("completion_tokens", 0)

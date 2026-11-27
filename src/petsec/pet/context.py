@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from petsec.pet.posture import assess
 from petsec.pet.state import PetState
 
 MAX_CONTEXT_CHARS = 2000
@@ -26,10 +27,12 @@ def snapshot_context(state: PetState, max_devices: int = 12, max_services: int =
         for s in state.services
         if s.get("risk")
     )
+    posture = assess(state.services, state.devices, state.alerts)
     context = (
         f"equipos: {devices or 'ninguno'}\n"
         f"servicios abiertos: {services or 'ninguno'}\n"
         f"alertas activas: {alerts or 'ninguna'}\n"
-        f"riesgos conocidos: {risky or 'ninguno'}"
+        f"riesgos conocidos: {risky or 'ninguno'}\n"
+        f"postura de seguridad: {posture.score}/100 ({posture.grade})"
     )
     return context[:MAX_CONTEXT_CHARS]

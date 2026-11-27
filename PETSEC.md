@@ -171,11 +171,21 @@ Cliente OpenAI-compatible:
   - `async def chat(question: str, context: str) -> str` — respuesta conversacional.
   - `async def daily_report() -> str` — reporte ejecutivo.
 
-### 3.12 `store/audit.py`
+### 3.12 `pet/posture.py`
+- `assess(services, devices, alerts) -> Posture` con `score` (0-100), `grade` y `findings`.
+- Función pura y determinista (sin I/O) para poder testearla y mandarla al cerebro.
+- Penalizaciones: servicio con riesgo conocido (8, tope 24), equipo sin aprobar
+  (12, tope 30), certificado por vencer (6, tope 18), certificado vencido (12),
+  servicio caído (6, tope 20). El score nunca baja de 0.
+- `posture_lines(posture)` devuelve las líneas para la TUI y la CLI.
+- La postura se incluye en el **snapshot** que ve la IA, así el reporte diario
+  puede abrir con el número.
+
+### 3.13 `store/audit.py`
 - Log de eventos append-only: JSONL en `$XDG_STATE_HOME/petsec/audit.jsonl`.
 - `record(event)`, `recent(n)`, `query(kind=None, since=None)`.
 
-### 3.13 `ui/app.py`
+### 3.14 `ui/app.py`
 - Layout de 3 paneles: **mascota** (izq), **log/alertas** (centro), **estado + red** (der).
 - Barra de estado con: nivel/XP, tokens gastados, estado del proxy IA.
 - Pantallas: `home` (dashboard), `devices`, `chat`, `history` (log), `help`.
@@ -184,13 +194,13 @@ Cliente OpenAI-compatible:
 - Todo trabajo de red corre con `@work` (Textual workers) para no bloquear la UI.
 - Errores de red/proxy → mensajes amigables en un panel, nunca traceback en pantalla.
 
-### 3.14 `cli.py`
+### 3.15 `cli.py`
 Comandos: `scan` (un escaneo puntual, salida legible), `status` (estado+mascota),
 `talk "<pregunta>"` (una pregunta al cerebro, imprime respuesta),
 `config` (ver/editar config), `demo` (modo demo con semilla ficticia),
 `version`. Default sin subcomando = abrir la TUI.
 
-### 3.15 `ui/theme.py` + sprites
+### 3.16 `ui/theme.py` + sprites
 - Tema "de lujo": paleta propia (fondo oscuro, acentos), variables CSS de Textual.
 - Sprites **ASCII puro** (no depender de Nerd Font del venue). 4 formas × estados de
   ánimo; animación por frames con `set_interval`.

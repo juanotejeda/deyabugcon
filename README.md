@@ -33,6 +33,7 @@ encuentra (ánimo, XP, evolución) y te explica lo que pasa en lenguaje natural.
 | **Cerebro IA** | Explica los eventos, responde en lenguaje natural **en streaming** y arma el reporte. Todo con el presupuesto de tokens (prompt/completion/reasoning) a la vista. |
 | **Mascota** | Empieza como **huevo** y evoluciona por etapas: huevo → huevo agrietado → cría → joven → **Centinela o Analista** → Guardián. XP, niveles, 11 logros y animación de eclosión. |
 | **Ramas** | La ruta se define por cómo usás la mascota: aprobar equipos → *Centinela*; chatear con el cerebro → *Analista*. Se congela en el nivel 7 y ambas convergen en *Guardián*. |
+| **Postura de seguridad** | Un puntaje 0–100 sobre lo que encontró: puertos con riesgo, equipos sin aprobar, certificados por vencer y servicios caídos. Sale en la TUI, en `petsec status` y abre el reporte de la IA. |
 | **Aprobación** | Los equipos nuevos quedan *sin aprobar* y la mascota se pone `worried` hasta que los aprobás (`a`). |
 
 ## Cómo lo lanzo
