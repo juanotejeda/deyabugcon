@@ -76,18 +76,31 @@ Horizontal {
 }
 
 #chat-panel {
-    height: 8 !important;
+    height: 14 !important;
     border: round #7dd3fc;
+}
+
+/* Modo expandido (tecla w): el chat se come la pantalla para leer bien. */
+#chat-panel.expanded {
+    height: 70% !important;
 }
 
 #chat-panel RichLog {
     height: 1fr !important;
+    min-height: 6 !important;
+    overflow-y: auto;
+    scrollbar-size-vertical: 1;
+    padding: 0 1;
 }
 
 #chat-answer {
     height: auto !important;
-    max-height: 6 !important;
+    max-height: 10 !important;
     padding: 0 1;
+}
+
+#chat-input {
+    height: 3 !important;
 }
 
 #status-panel Static {
@@ -122,6 +135,15 @@ Horizontal {
     height: auto;
     padding: 1 2;
     border: round #f87171;
+    background: #111827;
+}
+
+#help-dialog {
+    width: 80;
+    height: auto;
+    max-height: 80%;
+    padding: 0 1;
+    border: round #7dd3fc;
     background: #111827;
 }
 

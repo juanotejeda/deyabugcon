@@ -22,7 +22,13 @@ from petsec.pet.state import PetState
 from petsec.pet.trend import record_cycle
 from petsec.store import audit
 from petsec.store.jsonstore import default_state_path
-from petsec.ui.screens import ApproveScreen, ConfirmScreen, HistoryScreen, OnboardingScreen
+from petsec.ui.screens import (
+    ApproveScreen,
+    ConfirmScreen,
+    HelpScreen,
+    HistoryScreen,
+    OnboardingScreen,
+)
 from petsec.ui.theme import APP_CSS
 from petsec.ui.widgets.chat import ChatPanel
 from petsec.ui.widgets.panels import LogPanel, StatusPanel
@@ -61,16 +67,19 @@ class PetSecApp(App):
 
     BINDINGS = [
         ("q", "quit", "Salir"),
-        ("s", "scan", "Escanear"),
+        ("s", "scan", "Scan"),
         ("c", "focus_chat", "Chat"),
-        ("r", "cycle", "Ciclo ya"),
-        ("p", "pause", "Pausar/Reanudar"),
+        ("r", "cycle", "Ciclo"),
+        ("p", "pause", "Pausa"),
         ("d", "refresh", "Refrescar"),
         ("l", "history", "Historial"),
-        ("x", "clear_alerts", "Limpiar alertas"),
-        ("a", "approve", "Aprobar equipos"),
-        ("e", "report", "Reporte diario"),
-        ("f", "feed", "Alimentar"),
+        ("x", "clear_alerts", "Limpiar"),
+        ("a", "approve", "Aprobar"),
+        ("e", "report", "Reporte"),
+        ("f", "feed", "Comer"),
+        ("w", "toggle_chat", "Chat+"),
+        ("h", "focus_chat_log", "Hist"),
+        ("?", "help", "Ayuda"),
     ]
 
     def __init__(
@@ -470,11 +479,32 @@ class PetSecApp(App):
     def action_refresh(self) -> None:
         self._refresh_ui()
 
+    def action_help(self) -> None:
+        self.push_screen(HelpScreen())
+
     def action_history(self) -> None:
         self.push_screen(HistoryScreen(cycles=self.state.cycles))
 
     def action_focus_chat(self) -> None:
         self.query_one("#chat-input").focus()
+
+    def action_focus_chat_log(self) -> None:
+        """Enfoca el historial del chat para poder recorrerlo con PgUp/PgDn."""
+        try:
+            self.query_one("#chat-log").focus()
+        except Exception:  # noqa: BLE001 - el historial es opcional
+            self.log_event("No hay historial de chat para recorrer.")
+
+    def action_toggle_chat(self) -> None:
+        """Alterna el chat entre tamaño normal y expandido."""
+        panel = self.query_one(ChatPanel)
+        expanded = panel.has_class("expanded")
+        if expanded:
+            panel.remove_class("expanded")
+            self.log_event("Chat en tamaño normal.")
+        else:
+            panel.add_class("expanded")
+            self.log_event("Chat expandido: más espacio para leer (w para volver).")
 
     async def on_input_submitted(self, event) -> None:
         question = event.value.strip()

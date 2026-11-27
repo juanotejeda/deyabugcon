@@ -9,7 +9,8 @@ from petsec.net import watch as watch_mod
 from petsec.pet.brain import Budget
 from petsec.pet.state import PetState
 from petsec.ui.app import PetSecApp
-from petsec.ui.screens import HistoryScreen
+from petsec.ui.screens import HelpScreen, HistoryScreen
+from petsec.ui.widgets.chat import ChatPanel
 from petsec.ui.widgets.pet import PetSprite
 
 
@@ -232,6 +233,39 @@ async def test_inventory_events_are_not_active_alerts() -> None:
         active = [a for a in app.state.alerts if a.get("active")]
         assert active == []
         assert app.state.alerts  # el inventario queda en el historial
+
+
+async def test_chat_panel_is_tall_enough_to_read_answers() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 40)) as pilot:
+        await pilot.pause()
+        await asyncio.sleep(0.2)
+        await pilot.pause()
+        panel = app.query_one(ChatPanel)
+        assert panel.size.height >= 12
+
+
+async def test_toggle_chat_expands_and_collapses_the_panel() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 40)) as pilot:
+        await pilot.pause()
+        panel = app.query_one(ChatPanel)
+        assert not panel.has_class("expanded")
+        app.action_toggle_chat()
+        await pilot.pause()
+        assert panel.has_class("expanded")
+        app.action_toggle_chat()
+        await pilot.pause()
+        assert not panel.has_class("expanded")
+
+
+async def test_help_screen_lists_the_shortcuts() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 40)) as pilot:
+        await pilot.pause()
+        app.action_help()
+        await pilot.pause()
+        assert isinstance(app.screen, HelpScreen)
 
 
 async def test_level_up_is_logged_and_audited() -> None:

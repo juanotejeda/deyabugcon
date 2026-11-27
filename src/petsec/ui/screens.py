@@ -56,6 +56,44 @@ class HistoryScreen(ModalScreen):
             )
 
 
+class HelpScreen(ModalScreen):
+    """Ayuda: lista de atajos y qué hace cada uno."""
+
+    BINDINGS = [("escape", "dismiss", "Cerrar"), ("q", "dismiss", "Cerrar")]
+
+    SHORTCUTS: tuple[tuple[str, str], ...] = (
+        ("s", "Escaneo manual de la red (ping sweep + puertos)"),
+        ("r", "Ciclo inmediato: vuelve a vigilar y compara con el snapshot"),
+        ("p", "Pausar o reanudar el ciclo automático"),
+        ("c", "Escribirle al cerebro IA"),
+        ("w", "Chat grande o pequeño (para leer respuestas largas)"),
+        ("h", "Enfocar el historial del chat (PgUp/PgDn para recorrerlo)"),
+        ("l", "Historial de eventos y tendencia por ciclo"),
+        ("a", "Aprobar los equipos nuevos que encontró"),
+        ("x", "Descartar las alertas activas (pide confirmación)"),
+        ("e", "Reporte diario generado por la IA"),
+        ("f", "Alimentar a la mascota"),
+        ("d", "Refrescar los paneles"),
+        ("?", "Esta ayuda"),
+        ("q", "Salir"),
+    )
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="help-dialog"):
+            yield Static("Atajos de PetSec")
+            yield RichLog(id="help-log")
+
+    def on_mount(self) -> None:
+        log = self.query_one("#help-log", RichLog)
+        for key, description in self.SHORTCUTS:
+            log.write(f"[#7dd3fc]{key:<4}[/] {description}")
+        log.write("")
+        log.write(
+            "[#94a3b8]En el chat: Enter envía · con el historial enfocado, "
+            "PgUp/PgDn lo recorren.[/]"
+        )
+
+
 class ConfirmScreen(ModalScreen):
     """Confirmación para acciones con efecto sobre el estado."""
 

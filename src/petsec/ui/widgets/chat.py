@@ -19,6 +19,7 @@ class ChatPanel(Vertical):
         self._pending = ""
 
     def compose(self) -> ComposeResult:
+        yield Static("Chat con el cerebro IA", classes="panel-title")
         yield RichLog(highlight=False, markup=True, wrap=True, id="chat-log")
         yield Static("", id="chat-answer")
         yield Input(placeholder="Preguntale a PetSec sobre tu red…", id="chat-input")

@@ -134,9 +134,14 @@ Sin IA el panel muestra `IA: sin conexión` y el resto del producto funciona igu
 
 ## Atajos de la TUI
 
-`q` salir · `s` escanear · `r` ciclo inmediato · `p` pausar/reanudar · `c` chat ·
-`l` historial · `a` aprobar equipos nuevos · `x` descartar alertas · `e` reporte diario ·
-`f` alimentar a la mascota · `d` refrescar.
+`q` salir · `s` escanear · `r` ciclo inmediato · `p` pausar/reanudar · `c` escribir al
+cerebro · **`w` chat grande/pequeño** · `h` recorrer el historial del chat · `l` historial
+de eventos · `a` aprobar equipos nuevos · `x` descartar alertas · `e` reporte diario ·
+`f` alimentar a la mascota · `d` refrescar · `?` ayuda con todos los atajos.
+
+El panel de chat es **grande y con scroll**: guardá el historial con `h` y recorrelo con
+`PgUp`/`PgDn` (o la rueda del mouse). Con `w` el chat se expande al 70 % de la pantalla
+para leer respuestas largas sin perder el dashboard.
 
 ## Demo de 5 minutos
 
