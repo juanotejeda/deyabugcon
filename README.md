@@ -136,7 +136,14 @@ falla. Correlo antes de subir al escenario.
 
 ## Publicar el repo (para la entrega del reto)
 
-El repo ya viene con la historia completa y sin secretos. Para publicarlo:
+El repo ya está publicado en **https://github.com/juanotejeda/deyabugcon** (público, rama
+`main`). Para volver a subir cambios:
+
+```bash
+git push origin main
+```
+
+Si algún día hay que publicarlo en otra cuenta u organización:
 
 ```bash
 # 1. Creá el repo vacío en GitHub/GitLab (sin README, sin .gitignore) desde tu cuenta.
@@ -154,6 +161,20 @@ Antes de subir, chequeo rápido:
 git grep -nI "sk-"        # solo debe aparecer "sk-…" (placeholder) y "sk-test"
 uv run pytest -q          # 95 tests verdes
 uv run ruff check         # limpio
+```
+
+## Repo del reto
+
+**https://github.com/juanotejeda/deyabugcon** (rama `main`, 18 commits, sin secretos).
+
+Clonarlo y probarlo:
+
+```bash
+git clone https://github.com/juanotejeda/deyabugcon.git
+cd deyabugcon
+uv sync
+uv run pytest -q      # 95 tests
+uv run petsec demo    # demo con red ficticia, sin tocar la LAN
 ```
 
 ## Desarrollo

@@ -71,9 +71,8 @@ y para el guion de la demo.
   `set_interval`, no con `print`: los frames de crack/eclosión son listas de líneas.
 
 ## Pendientes de preparación
-- [ ] Repo GitHub vacío + `git remote add origin` (el destino se define al arrancar el reto).
-      → La rama ya es `main` y el README trae los comandos exactos del push; falta solo
-      crear el repo vacío en la cuenta del equipo y pushear.
+- [x] Repo GitHub publicado: **https://github.com/juanotejeda/deyabugcon** (público, rama
+      `main`, 18 commits). Push: `git push origin main`.
 - [ ] Probar el proxy desde la compu del venue (misma key, misma red).
 - [ ] Verificar que la terminal del venue renderiza bien los caracteres del tema.
 - [ ] Ensayar `petsec demo` (semilla ficticia) aunque la demo real sea sobre la red del venue.
