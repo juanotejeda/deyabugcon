@@ -8,10 +8,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from petsec.pet import xp as xp_mod
 from petsec.store.jsonstore import default_state_path, load, save
 
 MOODS = ("happy", "ok", "worried", "sick", "asleep")
-FORMS = ("egg", "hatch", "adult", "guardian")
+FORMS = xp_mod.FORM_ORDER
 
 
 @dataclass
@@ -32,6 +33,12 @@ class PetState:
     alerts: list[dict[str, Any]] = field(default_factory=list)
     achievements: list[str] = field(default_factory=list)
     cycles: list[dict[str, Any]] = field(default_factory=list)
+    #: Puntos que inclinan la ruta evolutiva (Centinela vs Analista).
+    path_points: dict[str, int] = field(
+        default_factory=lambda: {xp_mod.PATH_SENTINEL: 0, xp_mod.PATH_ANALYST: 0}
+    )
+    #: Ruta elegida al llegar a la etapa de ramificación (inmutable después).
+    path_choice: str | None = None
     spend: dict[str, int] = field(
         default_factory=lambda: {"prompt_tokens": 0, "completion_tokens": 0, "reasoning_tokens": 0}
     )
@@ -74,6 +81,32 @@ class PetState:
     def rest(self, amount: float = 25.0) -> None:
         self.energy = clamp(self.energy + amount)
 
+    # -- evolución -------------------------------------------------------
+    def record_path_action(self, action: str) -> None:
+        """Registra una acción que inclina la ruta de evolución."""
+        path = xp_mod.PATH_ACTIONS.get(action)
+        if path is None:
+            return
+        self.path_points[path] = self.path_points.get(path, 0) + 1
+
+    def current_path(self) -> str:
+        """Ruta de la mascota: la elegida si ya existe, si no la que se perfila."""
+        if self.path_choice:
+            return self.path_choice
+        return xp_mod.path_from_points(self.path_points)
+
+    def sync_evolution(self) -> str | None:
+        """Recalcula nivel y forma. Devuelve la forma nueva si hubo evolución."""
+        level = xp_mod.level_for_xp(self.xp)
+        self.level = level
+        if level >= xp_mod.BRANCH_LEVEL and not self.path_choice:
+            self.path_choice = xp_mod.path_from_points(self.path_points)
+        form = xp_mod.form_for_level(level, self.current_path())
+        if form != self.form:
+            self.form = form
+            return form
+        return None
+
     # -- serialización --------------------------------------------------
     def to_dict(self) -> dict[str, Any]:
         """Payload completo en el formato del archivo de estado."""
@@ -88,6 +121,8 @@ class PetState:
                 "form": self.form,
                 "born_at": self.born_at,
                 "last_seen": self.last_seen,
+                "path_points": dict(self.path_points),
+                "path_choice": self.path_choice,
             },
             "devices": self.devices,
             "services": self.services,
@@ -102,6 +137,8 @@ class PetState:
     def from_dict(cls, data: dict[str, Any]) -> PetState:
         pet = data.get("pet") or {}
         spend = data.get("spend") or {}
+        points = pet.get("path_points") or {}
+        choice = pet.get("path_choice")
         return cls(
             name=pet.get("name", "PetSec"),
             mood=pet.get("mood", "happy"),
@@ -112,6 +149,11 @@ class PetState:
             form=pet.get("form", "egg"),
             born_at=float(pet.get("born_at", time.time())),
             last_seen=float(pet.get("last_seen", time.time())),
+            path_points={
+                xp_mod.PATH_SENTINEL: int(points.get(xp_mod.PATH_SENTINEL, 0)),
+                xp_mod.PATH_ANALYST: int(points.get(xp_mod.PATH_ANALYST, 0)),
+            },
+            path_choice=choice if choice in xp_mod.PATHS else None,
             devices=list(data.get("devices") or []),
             services=list(data.get("services") or []),
             alerts=list(data.get("alerts") or []),

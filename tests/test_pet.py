@@ -32,12 +32,12 @@ def test_tick_never_goes_below_zero() -> None:
 
 def test_state_survives_reload(tmp_path: Path) -> None:
     path = tmp_path / "state.json"
-    pet = PetState(name="Nube", xp=120, level=2, form="hatch")
+    pet = PetState(name="Nube", xp=120, level=2, form="egg")
     pet.save(path)
     loaded = PetState.load(path)
     assert loaded.name == "Nube"
     assert loaded.xp == 120
-    assert loaded.form == "hatch"
+    assert loaded.form == "egg"
 
 
 def test_feed_and_rest_increase_stats() -> None:
@@ -77,8 +77,8 @@ def test_level_thresholds_are_monotonic() -> None:
 
 def test_form_progression() -> None:
     assert form_for_level(1) == "egg"
-    assert form_for_level(2) == "hatch"
-    assert form_for_level(5) == "adult"
+    assert form_for_level(3) == "cracked_egg"
+    assert form_for_level(5) == "juvenile"
     assert form_for_level(9) == "guardian"
 
 

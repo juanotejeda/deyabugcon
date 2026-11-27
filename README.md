@@ -23,7 +23,8 @@ encuentra (ánimo, XP, evolución) y te explica lo que pasa en lenguaje natural.
 | **DNS** | Resuelve y vigila cambios de resolución. |
 | **Ciclo autónomo** | Compara contra el snapshot previo y dispara alertas de caída, recuperación y equipos nuevos. |
 | **Cerebro IA** | Explica los eventos, responde en lenguaje natural **en streaming** y arma el reporte. Todo con el presupuesto de tokens (prompt/completion/reasoning) a la vista. |
-| **Mascota** | 4 formas (huevo → cría → adulto → guardián), XP, niveles y 8 logros. |
+| **Mascota** | Empieza como **huevo** y evoluciona por etapas: huevo → huevo agrietado → cría → joven → **Centinela o Analista** → Guardián. XP, niveles, 11 logros y animación de eclosión. |
+| **Ramas** | La ruta se define por cómo usás la mascota: aprobar equipos → *Centinela*; chatear con el cerebro → *Analista*. Se congela en el nivel 7 y ambas convergen en *Guardián*. |
 | **Aprobación** | Los equipos nuevos quedan *sin aprobar* y la mascota se pone `worried` hasta que los aprobás (`a`). |
 
 ## Cómo lo lanzo
@@ -51,7 +52,7 @@ petsec demo            # modo demo (red ficticia)
 make install   # uv sync
 make run       # TUI real
 make demo      # TUI demo
-make test      # 71 tests
+make test      # 95 tests
 make lint      # ruff check + format --check
 make help      # todos los comandos
 ```
@@ -110,7 +111,7 @@ Sin IA el panel muestra `IA: sin conexión` y el resto del producto funciona igu
 | 0:30–1:30 | Escaneo en vivo: `petsec scan` sobre la red del venue |
 | 1:30–2:30 | Servicio caído → la mascota se pone `sick` y la IA explica el hallazgo |
 | 2:30–3:30 | Chat: "¿qué es el puerto 22?" → respuesta con contexto real |
-| 3:30–4:15 | El servicio vuelve: recuperación, XP y nivel up en pantalla |
+| 3:30–4:15 | El servicio vuelve: recuperación, XP y nivel up en pantalla; el huevo se agrieta |
 | 4:15–5:00 | Logros, evolución y cierre: "un guardián que crece con tu red" |
 
 ### Ensayo automático de la demo
@@ -136,7 +137,7 @@ falla. Correlo antes de subir al escenario.
 ## Desarrollo
 
 ```bash
-uv run pytest        # 55 tests, sin tocar la LAN ni el proxy
+uv run pytest        # 95 tests, sin tocar la LAN ni el proxy
 uv run ruff check
 uv run ruff format
 ```

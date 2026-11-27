@@ -110,13 +110,17 @@ async def main() -> int:
             fail("el chat no respondió")
             problems += 1
 
-    step(5, "3:30–5:00", "Recuperación, XP y nivel up")
-    state.xp += 150
+    step(5, "3:30–5:00", "Recuperación, XP, nivel up y evolución")
     from petsec.pet import xp as xp_mod
 
-    state.level = xp_mod.level_for_xp(state.xp)
-    state.form = xp_mod.form_for_level(state.level)
+    state.xp += 260
+    old_form = state.form
+    new_form = state.sync_evolution()
     ok(f"nivel {state.level} · {state.xp} XP · forma {state.form}")
+    if new_form:
+        ok(xp_mod.evolution_message(old_form, new_form))
+    else:
+        warn("la mascota no evolucionó en este ensayo (ya estaba en esta forma)")
     ok(
         f"tokens gastados: {brain.budget.total} (prompt {brain.budget.prompt_tokens}, "
         f"completion {brain.budget.completion_tokens}, reasoning {brain.budget.reasoning_tokens})"

@@ -78,13 +78,30 @@ Dataclass `PetState` con: `name`, `mood` (`happy|ok|worried|sick|asleep`),
   reloj inyectable (`now_fn`) para tests deterministas.
 
 ### 3.3 `pet/xp.py`
-- `level_for_xp(xp) -> int`, `xp_for_next_level(level) -> int`, `form_for_level(level) -> str`.
-- Curva: niveles 1..N con XP creciente; formas: `egg` (1), `hatch` (2-3), `adult` (4-6),
-  `guardian` (7+).
+- `level_for_xp(xp) -> int`, `xp_for_level(level) -> int`, `xp_to_next_level(xp) -> (int, int)`.
+- `form_for_level(level, path) -> str`: la forma depende del nivel **y de la ruta elegida**.
+- Curva: niveles 1..N con XP creciente.
+- **Etapas evolutivas** (`STAGES`), en orden:
+  | Etapa | Nivel | Forma | Título |
+  |---|---|---|---|
+  | `egg` | 1–2 | `egg` | Huevo |
+  | `cracked_egg` | 3 | `cracked_egg` | Huevo agrietado |
+  | `hatchling` | 4 | `hatchling` | Cría |
+  | `juvenile` | 5–6 | `juvenile` | Joven |
+  | `branch` | 7–8 | `sentinel` **o** `analyst` | Centinela / Analista |
+  | `final` | 9+ | `guardian` | Guardián |
+- **Ramas**: al llegar al nivel 7 la ruta se elige por cómo se usa la mascota y queda
+  **congelada** (como en Digimon):
+  - `sentinel` (Centinela): aprobar equipos → puntos `sentinel`.
+  - `analyst` (Analista): chatear con el cerebro, pedir reportes, pedir explicaciones
+    → puntos `analyst`.
+  - Empate → `sentinel`. Las dos rutas convergen en `guardian` (nivel 9).
+- La rama se registra con `PetState.record_path_action("approve"|"chat"|"report"|"explanation")`
+  y se calcula con `path_from_points()`.
 - Logros: dataclass `Achievement(id, title, description, condition)` + evaluación
   determinista sobre el estado y los eventos. Al menos: primera alerta, red completa
   escaneada, primer equipo nuevo detectado, certificado por vencer detectado,
-  recuperación de servicio, nivel 3, nivel 7.
+  recuperación de servicio, eclosión, nivel 3, nivel 5, nivel 7, nivel 9.
 
 ### 3.4 `pet/moods.py`
 - `derive_mood(pet: PetState, net_summary: NetSummary) -> str`.
@@ -185,7 +202,9 @@ Comandos: `scan` (un escaneo puntual, salida legible), `status` (estado+mascota)
 {
   "version": 1,
   "pet": {"name": "PetSec", "mood": "happy", "hunger": 80, "energy": 90,
-          "xp": 120, "level": 2, "form": "hatch", "born_at": "..."},
+          "xp": 120, "level": 2, "form": "egg", "born_at": "...",
+          "path_points": {"sentinel": 1, "analyst": 0},
+          "path_choice": null},
   "devices": [{"ip": "192.168.1.1", "mac": "...", "hostname": "...",
                "first_seen": "...", "last_seen": "...", "approved": true}],
   "services": [{"host": "192.168.1.10", "port": 22, "service": "ssh", "state": "open"}],
@@ -231,7 +250,8 @@ PetSec solo **observa y explica**.
 | 6 — XP/evolución/logros | ✅ | 4 formas, 8 logros, barra de XP, level up anunciado |
 | 7 — Pulido de TUI | ✅ | Tema propio, onboarding, confirmaciones, atajos, errores amigables |
 | 8 — Modo demo | ✅ | `petsec demo` con semilla ficticia y guion cronometrado; estado separado del real |
-| 9 — Robustez/documentación | 🟡 | Hecho: streaming en el chat, reporte diario en la TUI. Falta: tendencia en el histrial |
+| 9 — Robustez/documentación | ✅ | Streaming en el chat, reporte diario en la TUI, tendencia por ciclo |
+| 9.5 — Evolución por etapas | ✅ | Huevo → agrietado → cría → joven → Centinela/Analista → Guardián, con ramas por uso y animación |
 | 10 — Congelamiento | ⬜ | Empieza en la hora 34 del reto |
 
 ### Decisiones tomadas durante la implementación
@@ -250,3 +270,8 @@ PetSec solo **observa y explica**.
   bloques `<think>...</think>` antes de mostrarlos.
 - **El panel de log necesita altura explícita**: con `1fr` dentro de un contenedor
   `auto` quedaba en 0 filas; el layout está verificado con un test de regresión.
+- **La rama evolutiva se decide por uso y se congela en el nivel 7**: aprobar
+  equipos empuja a *Centinela* y chatear con el cerebro a *Analista*; a partir de
+  ahí la ruta ya no cambia. Las dos ramas convergen en *Guardián* (nivel 9).
+- **La evolución se anima en el widget, no con un `print`**: al cambiar de forma,
+  `PetSprite` reproduce una secuencia de frames y vuelve al sprite normal.

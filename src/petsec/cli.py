@@ -101,8 +101,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
         for event in result.events:
             gain += xp_mod.XP_REWARDS.get(event.get("kind", ""), 0)
         state.xp += gain
-        state.level = xp_mod.level_for_xp(state.xp)
-        state.form = xp_mod.form_for_level(state.level)
+        old_form = state.form
+        new_form = state.sync_evolution()
+        if new_form:
+            print(xp_mod.evolution_message(old_form, new_form))
         state.save()
 
     asyncio.run(run())
@@ -111,9 +113,22 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 def cmd_status(args: argparse.Namespace) -> int:
     state = _load_state(args.state, demo=args.demo or args.command == "demo")
-    print(f"{state.name} · nivel {state.level} · {state.xp} XP · forma {state.form}")
+    state.sync_evolution()
+    print(
+        f"{state.name} · nivel {state.level} · {state.xp} XP · "
+        f"{xp_mod.form_title(state.form)} ({state.form})"
+    )
     print(f"ánimo: {state.mood} · hambre {state.hunger:.0f} · energía {state.energy:.0f}")
     print(f"equipos: {len(state.devices)} · servicios: {len(state.services)}")
+    missing, total, next_title = xp_mod.xp_to_next_form(state.xp, state.current_path())
+    if next_title:
+        print(f"próxima forma: {next_title} (faltan {missing}/{total} XP)")
+    points = state.path_points
+    print(
+        f"rastro: Centinela {points.get('sentinel', 0)} · "
+        f"Analista {points.get('analyst', 0)}"
+        + (f" · ruta: {xp_mod.form_title(state.path_choice)}" if state.path_choice else "")
+    )
     spend = state.spend
     prompt = spend.get("prompt_tokens", 0)
     completion = spend.get("completion_tokens", 0)
@@ -123,7 +138,8 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_talk(args: argparse.Namespace) -> int:
-    state = _load_state(args.state, demo=args.demo or args.command == "demo")
+    demo = args.demo or args.command == "demo"
+    state = _load_state(args.state, demo=demo)
     brain = Brain(budget=Budget(state.spend))
     if not brain.available:
         print("El cerebro IA no está disponible (falta API key).", file=sys.stderr)
@@ -132,7 +148,8 @@ def cmd_talk(args: argparse.Namespace) -> int:
     answer = asyncio.run(brain.chat(" ".join(args.question), context=context))
     print(answer or "El cerebro no pudo responder ahora.")
     state.spend = brain.budget.to_dict()
-    state.save(args.state or default_state_path())
+    state.record_path_action("chat")
+    state.save(args.state or default_state_path(demo=demo))
     return 0 if answer else 1
 
 
@@ -158,7 +175,8 @@ def cmd_history(args: argparse.Namespace) -> int:
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    state = _load_state(args.state, demo=args.demo or args.command == "demo")
+    demo = args.demo or args.command == "demo"
+    state = _load_state(args.state, demo=demo)
     brain = Brain(budget=Budget(state.spend))
     if not brain.available:
         print("El cerebro IA no está disponible (falta API key).", file=sys.stderr)
@@ -167,7 +185,8 @@ def cmd_report(args: argparse.Namespace) -> int:
     report = asyncio.run(brain.daily_report(context=context))
     print(report or "No pude generar el reporte.")
     state.spend = brain.budget.to_dict()
-    state.save(args.state or default_state_path())
+    state.record_path_action("report")
+    state.save(args.state or default_state_path(demo=demo))
     return 0 if report else 1
 
 

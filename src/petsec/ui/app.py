@@ -110,6 +110,7 @@ class PetSecApp(App):
         env_interval = os.environ.get("PETSEC_INTERVAL")
         self._interval = float(env_interval or self.state.config.get("interval", DEFAULT_INTERVAL))
         self._ports = parse_ports(os.environ.get("PETSEC_PORTS"))
+        self.state.sync_evolution()
         self._timer = self.set_interval(self._interval, self._auto_cycle)
         if self.demo:
             self._demo_timer = self.set_interval(5.0, self._demo_tick)
@@ -252,18 +253,27 @@ class PetSecApp(App):
         gain = xp_mod.XP_REWARDS["cycle"]
         for event in result.events:
             gain += xp_mod.XP_REWARDS.get(event.get("kind", ""), 0)
+        if self.demo:
+            # En la demo el nivel tiene que subir a tiempo para ver la evolución.
+            gain *= 2
         old_level = self.state.level
+        old_form = self.state.form
         self.state.xp += gain
-        self.state.level = xp_mod.level_for_xp(self.state.xp)
-        self.state.form = xp_mod.form_for_level(self.state.level)
+        new_form = self.state.sync_evolution()
         if self.state.level > old_level:
             self.log_event(
-                f"¡Nivel {self.state.level}! Tu mascota ahora es {self.state.form}.", "info"
+                f"¡Nivel {self.state.level}! Tu mascota ahora es "
+                f"{xp_mod.form_title(self.state.form)}.",
+                "info",
             )
             audit.record(
                 {"kind": "level_up", "level": self.state.level, "form": self.state.form},
                 demo=self.demo,
             )
+        if new_form:
+            message = xp_mod.evolution_message(old_form, new_form)
+            self.log_event(message, "info")
+            audit.record({"kind": "evolution", "from": old_form, "to": new_form}, demo=self.demo)
 
     async def _explain(self, result: watch_mod.CycleResult) -> None:
         if not result.events or not self.brain.available:
@@ -281,6 +291,7 @@ class PetSecApp(App):
         for alert in self.state.alerts[-len(result.events) :]:
             alert["explanation"] = text
         self.state.xp += xp_mod.XP_REWARDS["explanation"]
+        self.state.record_path_action("explanation")
 
     def _apply_onboarding(self, name: str, interval: float, ai_enabled: bool) -> None:
         """Aplica lo que el usuario respondió en el onboarding."""
@@ -320,6 +331,8 @@ class PetSecApp(App):
             chat.show_system(f"No pude generar el reporte: {type(exc).__name__}")
             return
         chat.show_bot(report or "No pude generar el reporte.")
+        self.state.record_path_action("report")
+        self.state.save()
 
     def action_approve(self) -> None:
         """Muestra los equipos nuevos pendientes de aprobación."""
@@ -329,6 +342,7 @@ class PetSecApp(App):
     def _approve_device(self, ip: str) -> None:
         if self.state.approve_device(ip):
             self.state.save()
+            self.state.record_path_action("approve")
             audit.record({"kind": "device_approved", "ip": ip}, demo=self.demo)
             self.log_event(f"Equipo aprobado: {ip}")
             self._refresh_ui()
@@ -384,6 +398,8 @@ class PetSecApp(App):
             "cert_warnings": kinds.count("cert_expiring"),
             "recoveries": kinds.count("service_up"),
             "level": self.state.level,
+            "form": self.state.form,
+            "path": self.state.path_choice,
         }
 
     def _unlock_achievements(self) -> None:
@@ -469,10 +485,12 @@ class PetSecApp(App):
         if streamed:
             chat.end_stream()
             self.state.xp += xp_mod.XP_REWARDS["chat"]
+            self.state.record_path_action("chat")
         elif not answer:
             answer = await self.brain.chat(question, context=context)
             if answer:
                 chat.show_bot(answer)
                 self.state.xp += xp_mod.XP_REWARDS["chat"]
+                self.state.record_path_action("chat")
         if not answer:
             chat.show_system("No pude responder ahora; el proxy puede estar caído.")

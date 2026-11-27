@@ -45,7 +45,7 @@ Horizontal {
 }
 
 #pet-panel {
-    width: 34 !important;
+    width: 42 !important;
     height: 1fr !important;
     border: round #7dd3fc;
     padding: 1 1;

@@ -63,6 +63,12 @@ y para el guion de la demo.
 - Key de IA: `PETSEC_AI_API_KEY` → fallback `auth.json` → modo silencioso.
 - Panel de gasto con prompt/completion/**reasoning** tokens.
 - Sprites **ASCII puro** (no depender de Nerd Font del venue).
+- **Evolución por etapas con ramas** (fase 9.5): huevo → huevo agrietado → cría →
+  joven → Centinela/Analista → Guardián. La ruta se decide por el uso (aprobar
+  equipos → Centinela; chatear con el cerebro → Analista) y se congela en el
+  nivel 7; empate → Centinela. Ambas ramas convergen en Guardián (nivel 9).
+- La **animación de eclosión** se reproduce en el widget (`PetSprite`) con
+  `set_interval`, no con `print`: los frames de crack/eclosión son listas de líneas.
 
 ## Pendientes de preparación
 - [ ] Repo GitHub vacío + `git remote add origin` (el destino se define al arrancar el reto).

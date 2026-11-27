@@ -10,6 +10,7 @@ from petsec.pet.brain import Budget
 from petsec.pet.state import PetState
 from petsec.ui.app import PetSecApp
 from petsec.ui.screens import HistoryScreen
+from petsec.ui.widgets.pet import PetSprite
 
 
 class FakeBrain:
@@ -197,3 +198,37 @@ async def test_approval_survives_next_cycle() -> None:
         await pilot.pause()
         approved = {d["ip"]: d.get("approved") for d in app.state.devices}
         assert approved[ip] is True
+
+
+async def test_evolution_plays_an_animation_and_settles_on_the_new_form() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 30)) as pilot:
+        await pilot.pause()
+        sprite = app.query_one(PetSprite)
+        app.state.form = "cracked_egg"
+        app._refresh_ui()
+        await pilot.pause()
+        assert sprite._anim_frames, "la evolución debería reproducir frames"
+        await asyncio.sleep(1.2)
+        await pilot.pause()
+        assert sprite._anim_frames == []
+        assert sprite.form == "cracked_egg"
+
+
+async def test_level_up_is_logged_and_audited() -> None:
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    messages: list[str] = []
+    original = app.log_event
+
+    def spy(message: str, severity: str = "info") -> None:
+        messages.append(message)
+        original(message, severity)
+
+    app.log_event = spy
+    async with app.run_test(size=(110, 30)) as pilot:
+        await pilot.pause()
+        app.state.xp = 260
+        await app._cycle()
+        await pilot.pause()
+        assert app.state.form == "cracked_egg"
+        assert any("EVOLUCIÓN" in message for message in messages)
