@@ -12,6 +12,14 @@ encuentra (ánimo, XP, evolución) y te explica lo que pasa en lenguaje natural.
   /|_|\
 ```
 
+> **PetSec es el desarrollo del equipo para el reto RetoIA BugCON 2026**
+> (modalidad individual, temática 01 — Seguridad general). En este reto el código
+> lo escribe la IA y el equipo humano aporta investigación, entorno y prompts: la
+> especificación técnica vive en [`PETSEC.md`](PETSEC.md), la secuencia de fases en
+> [`PROMPTS.md`](PROMPTS.md) y el alcance acordado en [`ENGAGEMENT.md`](ENGAGEMENT.md).
+> Todo el escaneo es local y la IA es opcional: si el proxy del reto se cae,
+> PetSec sigue vigilando la red.
+
 ## Qué hace
 
 | Módulo | Qué resuelve |
