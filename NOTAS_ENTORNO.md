@@ -76,3 +76,12 @@ y para el guion de la demo.
 - [ ] Probar el proxy desde la compu del venue (misma key, misma red).
 - [ ] Verificar que la terminal del venue renderiza bien los caracteres del tema.
 - [ ] Ensayar `petsec demo` (semilla ficticia) aunque la demo real sea sobre la red del venue.
+
+## Publicación (2026-11-27)
+
+- `gh` (GitHub CLI) **2.106.0** instalado en `~/.local/bin/gh` (binario oficial, sin sudo).
+  La máquina no traía `gh` ni `git` configurado con credenciales.
+- Autorizado con device flow → cuenta `juanotejeda`, scopes `repo`, `read:org`, `gist`.
+- `gh auth setup-git` deja el credential helper de gh para que `git push` funcione
+  sin pedir usuario y contraseña.
+- Repo público: **https://github.com/juanotejeda/deyabugcon**, rama `main`.

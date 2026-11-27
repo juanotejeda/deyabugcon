@@ -165,7 +165,7 @@ uv run ruff check         # limpio
 
 ## Repo del reto
 
-**https://github.com/juanotejeda/deyabugcon** (rama `main`, 18 commits, sin secretos).
+**https://github.com/juanotejeda/deyabugcon** (rama `main`, sin secretos).
 
 Clonarlo y probarlo:
 
