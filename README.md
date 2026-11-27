@@ -32,7 +32,7 @@ encuentra (ánimo, XP, evolución) y te explica lo que pasa en lenguaje natural.
 **Opción A — sin instalar nada (la del reto):**
 
 ```bash
-cd /home/Juano/deyabugcon
+cd deyabugcon
 uv sync          # instala dependencias (solo la primera vez)
 uv run petsec    # abre la TUI sobre la red real
 ```
@@ -40,7 +40,7 @@ uv run petsec    # abre la TUI sobre la red real
 **Opción B — comando global `petsec` en el PATH:**
 
 ```bash
-cd /home/Juano/deyabugcon
+cd deyabugcon
 uv tool install -e .   # deja el binario en ~/.local/bin/petsec
 petsec                 # desde cualquier carpeta
 petsec demo            # modo demo (red ficticia)
@@ -80,7 +80,7 @@ recordado en `~/.local/state/petsec/state.json`.
 ### Si la IA no responde
 `petsec talk` y el chat necesitan la key del proxy. Se busca en este orden:
 1. `PETSEC_AI_API_KEY` (variable de entorno)
-2. `~/.local/share/opencode/auth.json` → `retoia.key` (ya está en esta máquina)
+2. `~/.local/share/opencode/auth.json` → `retoia.key` (si está instalado opencode)
 3. sin key → **modo silencioso**: la red se sigue vigilando, solo no hay IA.
 
 Sin IA el panel muestra `IA: sin conexión` y el resto del producto funciona igual.
@@ -134,40 +134,9 @@ falla. Correlo antes de subir al escenario.
 - [ ] Terminal con el tema renderizando bien (sprites ASCII puro: no depende de Nerd Font)
 - [ ] Plan B: si la red del venue falla, se presenta con `petsec demo`
 
-## Publicar el repo (para la entrega del reto)
-
-El repo ya está publicado en **https://github.com/juanotejeda/deyabugcon** (público, rama
-`main`). Para volver a subir cambios:
-
-```bash
-git push origin main
-```
-
-Si algún día hay que publicarlo en otra cuenta u organización:
-
-```bash
-# 1. Creá el repo vacío en GitHub/GitLab (sin README, sin .gitignore) desde tu cuenta.
-# 2. Conectalo y subí todo:
-git remote add origin https://github.com/<tu-usuario>/deyabugcon.git
-git push -u origin main
-```
-
-Rama principal: `main`. Si preferís `master`, renombrala con
-`git branch -m main master` antes del push.
-
-Antes de subir, chequeo rápido:
-
-```bash
-git grep -nI "sk-"        # solo debe aparecer "sk-…" (placeholder) y "sk-test"
-uv run pytest -q          # 95 tests verdes
-uv run ruff check         # limpio
-```
-
 ## Repo del reto
 
-**https://github.com/juanotejeda/deyabugcon** (rama `main`, sin secretos).
-
-Clonarlo y probarlo:
+**https://github.com/juanotejeda/deyabugcon** — rama `main`, sin secretos.
 
 ```bash
 git clone https://github.com/juanotejeda/deyabugcon.git

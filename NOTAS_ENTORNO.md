@@ -6,7 +6,7 @@ y para el guion de la demo.
 ## Toolchain
 - `uv 0.13.10` instalado en `~/.local/bin/uv` (instalado con el instalador de astral;
   la máquina **no tenía** `pip`, `ensurepip` ni `venv`).
-- Proyecto en `/home/Juano/deyabugcon`, layout `src/`, Python `3.11` vía uv.
+- Proyecto en `<repo>/deyabugcon`, layout `src/`, Python `3.11` vía uv.
 - Deps fijadas: `textual 8.2.8`, `openai 3.60.0`, `dnspython 2.9.2`, `rich 15.0.0`;
   dev: `pytest 9.2.0`, `pytest-asyncio 1.5.0` (`asyncio_mode = "auto"`), `ruff 0.17.6`.
 - Comandos: `uv run pytest`, `uv run ruff check`, `uv run petsec`.
@@ -30,8 +30,8 @@ y para el guion de la demo.
   viene separado; hay que mostrarlo aparte del `completion_tokens` en el panel de gasto.
 - Smoke test reproducible: `uv run python scripts/smoke_ai.py "pregunta"`.
 
-## Red local de esta máquina (referencia, NO la del venue)
-- Interfaz: `wlan0` con `192.168.1.106/24`, gateway `192.168.1.1`.
+## Red local de la máquina de desarrollo (referencia, NO la del venue)
+- Interfaz Wi-Fi con un `/24` típico y gateway en la primera IP del rango.
 - Ruta por defecto vía `ip -4 route show default`; CIDR vía `ip -br -4 addr show`.
 - **No existe el binario `arp`**: el vecindario se lee con `ip neigh show`
   (formato `IP dev IF lladdr MAC STATE`, con IPv6 y entradas `router`/`STALE` que hay
@@ -42,7 +42,7 @@ y para el guion de la demo.
 ## Hallazgos durante la implementación
 - `ip neigh` guarda los **intentos fallidos** del propio sweep: hay que filtrar los
   estados `FAILED`/`INCOMPLETE` o la red aparecen 254 equipos falsos.
-- Con el filtro, la LAN real de esta máquina da **11 equipos** y 8 servicios abiertos
+- Con el filtro, una LAN real da **11 equipos** y 8 servicios abiertos
   (22/53/80 en el gateway, 80 en dos equipos, 445 local, 8080).
 - Escaneo completo sobre esa LAN: **~16 s** con 12 puertos y 64 conexiones simultáneas.
 - El `max_tokens=900` con el proxy da respuestas limpias; con 20 devolvió vacío.
@@ -77,11 +77,9 @@ y para el guion de la demo.
 - [ ] Verificar que la terminal del venue renderiza bien los caracteres del tema.
 - [ ] Ensayar `petsec demo` (semilla ficticia) aunque la demo real sea sobre la red del venue.
 
-## Publicación (2026-11-27)
+## Publicación
 
 - `gh` (GitHub CLI) **2.106.0** instalado en `~/.local/bin/gh` (binario oficial, sin sudo).
-  La máquina no traía `gh` ni `git` configurado con credenciales.
-- Autorizado con device flow → cuenta `juanotejeda`, scopes `repo`, `read:org`, `gist`.
-- `gh auth setup-git` deja el credential helper de gh para que `git push` funcione
-  sin pedir usuario y contraseña.
+- Autorizado con device flow; `gh auth setup-git` deja el credential helper de gh para
+  que `git push` funcione sin pedir usuario y contraseña.
 - Repo público: **https://github.com/juanotejeda/deyabugcon**, rama `main`.

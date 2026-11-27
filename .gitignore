@@ -8,3 +8,19 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Secretos y configuración local (nunca se suben)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+secrets.json
+auth.json
+.netrc
+
+# Estado local de PetSec (nunca se sube)
+state.json
+state-demo.json
+audit.jsonl
+audit-demo.jsonl
