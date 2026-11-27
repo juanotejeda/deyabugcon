@@ -40,7 +40,7 @@ PATH_ACTIONS: dict[str, str] = {
     "explanation": PATH_ANALYST,
 }
 
-#: Títulos de cada forma.
+#: Títulos de cada forma (incluye los nombres legacy de la v1 para estados viejos).
 FORM_TITLES = {
     "egg": "Huevo",
     "cracked_egg": "Huevo agrietado",
@@ -49,6 +49,8 @@ FORM_TITLES = {
     "sentinel": "Centinela",
     "analyst": "Analista",
     "guardian": "Guardián",
+    "hatch": "Cría",
+    "adult": "Joven",
 }
 
 
