@@ -2,6 +2,10 @@
 
 **Tamagotchi de seguridad de red con IA, en tu terminal.**
 
+[![release](https://img.shields.io/github/v/release/juanotejeda/deyabugcon?label=release)](https://github.com/juanotejeda/deyabugcon/releases)
+[![tests](https://img.shields.io/badge/tests-104%20verdes-22c55e)](https://github.com/juanotejeda/deyabugcon/actions)
+[![python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
+
 PetSec adopta tu red local, la vigila de forma continua, reacciona a lo que
 encuentra (ánimo, XP, evolución) y te explica lo que pasa en lenguaje natural.
 
@@ -11,6 +15,26 @@ encuentra (ánimo, XP, evolución) y te explica lo que pasa en lenguaje natural.
    > ^ <     tokens: 412 prompt · 190 completion · 60 reasoning
   /|_|\
 ```
+
+## ▶ Iniciar PetSec (30 segundos)
+
+```bash
+git clone https://github.com/juanotejeda/deyabugcon.git
+cd deyabugcon
+uv sync
+uv run petsec          # abre la TUI sobre tu red real
+```
+
+Sin `uv` instalado: `curl -LsSf https://astral.sh/uv/install.sh | sh`.
+
+Atajos: `s` escanear · `c` chat con la IA · `a` aprobar equipos · `e` reporte ·
+`f` alimentar · `p` pausar · `q` salir.
+
+> **⬇ Descargar**: releases en
+> [github.com/juanotejeda/deyabugcon/releases](https://github.com/juanotejeda/deyabugcon/releases)
+> — código fuente y el **wheel** `petsec-0.1.0-py3-none-any.whl`.
+> Instalación global desde el wheel: `uv tool install petsec-0.1.0-py3-none-any.whl`
+> (o `pipx install ./petsec-0.1.0-py3-none-any.whl`).
 
 > **PetSec es el desarrollo del equipo para el reto RetoIA BugCON 2026**
 > (modalidad individual, temática 01 — Seguridad general). En este reto el código
