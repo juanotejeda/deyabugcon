@@ -134,6 +134,28 @@ falla. Correlo antes de subir al escenario.
 - [ ] Terminal con el tema renderizando bien (sprites ASCII puro: no depende de Nerd Font)
 - [ ] Plan B: si la red del venue falla, se presenta con `petsec demo`
 
+## Publicar el repo (para la entrega del reto)
+
+El repo ya viene con la historia completa y sin secretos. Para publicarlo:
+
+```bash
+# 1. Creá el repo vacío en GitHub/GitLab (sin README, sin .gitignore) desde tu cuenta.
+# 2. Conectalo y subí todo:
+git remote add origin https://github.com/<tu-usuario>/deyabugcon.git
+git push -u origin main
+```
+
+Rama principal: `main`. Si preferís `master`, renombrala con
+`git branch -m main master` antes del push.
+
+Antes de subir, chequeo rápido:
+
+```bash
+git grep -nI "sk-"        # solo debe aparecer "sk-…" (placeholder) y "sk-test"
+uv run pytest -q          # 95 tests verdes
+uv run ruff check         # limpio
+```
+
 ## Desarrollo
 
 ```bash
