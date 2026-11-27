@@ -248,7 +248,7 @@ PetSec solo **observa y explica**.
 
 ---
 
-## 8. Estado de implementación (2026-11-26)
+## 8. Estado de implementación (2026-11-27)
 
 | Fase | Estado | Notas |
 |---|---|---|
@@ -262,7 +262,19 @@ PetSec solo **observa y explica**.
 | 8 — Modo demo | ✅ | `petsec demo` con semilla ficticia y guion cronometrado; estado separado del real |
 | 9 — Robustez/documentación | ✅ | Streaming en el chat, reporte diario en la TUI, tendencia por ciclo |
 | 9.5 — Evolución por etapas | ✅ | Huevo → agrietado → cría → joven → Centinela/Analista → Guardián, con ramas por uso y animación |
-| 10 — Congelamiento | ⬜ | Empieza en la hora 34 del reto |
+| 10 — Congelamiento | ✅ | Bug de alertas-info corregido; suite verde, `ruff` limpio, demo ensayada (real y demo), release `v0.2.0` |
+
+### Riesgos abiertos y limitaciones (declaradas para la demo)
+
+- **Solo IPv4 de la LAN local**: no se rastrea internet ni se escanean rangos externos.
+- **Cobertura depende del vecindario ARP**: un equipo que no responde a ICMP y no
+  aparece en `ip neigh` no se ve. Por eso el escaneo combina ping + tabla ARP.
+- **12 puertos por defecto**: se amplía con `PETSEC_PORTS="22,80,443,8000-8010"`.
+- **No resuelve nombres**: los hostnames vienen del vecindario; no hay DNS inverso.
+- **El nombre de la mascota y el escaneo quedan en el estado local**
+  (`~/.local/state/petsec/`), fuera del repo.
+- **La IA depende del proxy del reto**: sin key, PetSec sigue vigilando en modo
+  silencioso (sin explicaciones ni chat).
 
 ### Decisiones tomadas durante la implementación
 
@@ -285,3 +297,8 @@ PetSec solo **observa y explica**.
   ahí la ruta ya no cambia. Las dos ramas convergen en *Guardián* (nivel 9).
 - **La evolución se anima en el widget, no con un `print`**: al cambiar de forma,
   `PetSprite` reproduce una secuencia de frames y vuelve al sprite normal.
+- **El inventario inicial no genera alertas activas**: los eventos de severidad `info`
+  quedan en el historial y en la auditoría, pero no cuentan como alarma (si no, una
+  red sana mostraba "13 alertas activas" en el panel).
+- **La postura de seguridad se calcula sobre el estado real**: función pura en
+  `pet/posture.py`, sin I/O, para poder testearla y mandarla al cerebro.

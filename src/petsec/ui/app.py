@@ -181,19 +181,23 @@ class PetSecApp(App):
             record = audit.record({"kind": event.get("kind"), **event}, demo=self.demo)
             if event.get("kind") == "service_up":
                 self._resolve_alert(event)
+            severity = event.get("severity", "info")
+            # El inventario inicial (severidad info) queda en el historial, pero no
+            # cuenta como alerta activa: una red sana no debe mostrar alarms.
+            is_alert = severity in ("medium", "critical")
             self.state.alerts.append(
                 {
                     "id": record["id"],
                     "kind": event.get("kind"),
                     "host": event.get("host", event.get("ip", "")),
                     "port": event.get("port"),
-                    "severity": event.get("severity", "info"),
+                    "severity": severity,
                     "created_at": record["at"],
-                    "active": event.get("kind") != "service_up",
+                    "active": is_alert,
                     "explanation": "",
                 }
             )
-            self.log_event(self._event_text(event), event.get("severity", "info"))
+            self.log_event(self._event_text(event), severity)
 
         self._update_mood(result, first_run=not known)
         self._award_xp(result, known)
@@ -390,8 +394,9 @@ class PetSecApp(App):
     def _stats(self) -> dict:
         """Estadísticas para evaluar los logros."""
         kinds = [a.get("kind") for a in self.state.alerts]
+        real_alerts = [a for a in self.state.alerts if a.get("severity") in ("medium", "critical")]
         return {
-            "alerts": len(kinds),
+            "alerts": len(real_alerts),
             "devices": len(self.state.devices),
             "new_devices": kinds.count("new_device"),
             "full_scan": bool(self.state.devices) and bool(self.state.services),

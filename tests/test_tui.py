@@ -61,6 +61,13 @@ async def test_achievements_are_unlocked() -> None:
     async with app.run_test() as pilot:
         await pilot.pause()
         await app._cycle()
+        # El inventario inicial es info: no cuenta como alerta. La primera alerta
+        # real llega con el guion del demo (servicio caído).
+        assert "first_alert" not in app.state.achievements
+        for _ in range(3):
+            app._demo_tick()
+        await asyncio.sleep(0.3)
+        await pilot.pause()
         assert "first_alert" in app.state.achievements
         assert "new_device" in app.state.achievements
 
@@ -213,6 +220,18 @@ async def test_evolution_plays_an_animation_and_settles_on_the_new_form() -> Non
         await pilot.pause()
         assert sprite._anim_frames == []
         assert sprite.form == "cracked_egg"
+
+
+async def test_inventory_events_are_not_active_alerts() -> None:
+    """El primer escaneo es inventario: no debe llenarle la red de alarmas."""
+    app = PetSecApp(demo=True, brain=FakeBrain())
+    async with app.run_test(size=(110, 30)) as pilot:
+        await pilot.pause()
+        await app._cycle()
+        await pilot.pause()
+        active = [a for a in app.state.alerts if a.get("active")]
+        assert active == []
+        assert app.state.alerts  # el inventario queda en el historial
 
 
 async def test_level_up_is_logged_and_audited() -> None:

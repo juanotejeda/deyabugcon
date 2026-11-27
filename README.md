@@ -159,7 +159,9 @@ falla. Correlo antes de subir al escenario.
 
 ### Checklist antes de presentar
 
-- [ ] `uv sync` hecho y `uv run pytest` verde
+Verificado el 2026-11-27 (`make rehearse` real y demo: **ENSAYO OK**).
+
+- [ ] `uv sync` hecho y `uv run pytest` verde (105 tests)
 - [ ] `uv run petsec scan` responde sobre la red del venue
 - [ ] `uv run petsec talk "hola"` responde (proxy con key cargada)
 - [ ] `uv run petsec demo` levanta la TUI sin tocar la LAN
